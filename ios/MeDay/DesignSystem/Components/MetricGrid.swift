@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct MetricCellItem: Identifiable {
-    let id = UUID()
+    var id: String { label }
     var iconName: String?
     var iconColor: Color = Palette.blue
     let value: String

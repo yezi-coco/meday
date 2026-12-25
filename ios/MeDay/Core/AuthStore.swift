@@ -6,28 +6,67 @@ enum AuthStore {
     private static let urlAccount = "serverURL"
     private static let tokenAccount = "appToken"
 
+    private static let lock = NSLock()
+    private static var loaded = false
+    private static var cachedURL: String = ""
+    private static var cachedToken: String = ""
+
+    private static func ensureLoaded() {
+        lock.lock()
+        if loaded {
+            lock.unlock()
+            return
+        }
+        let url = read(account: urlAccount) ?? ""
+        let token = read(account: tokenAccount) ?? ""
+        cachedURL = url
+        cachedToken = token
+        loaded = true
+        lock.unlock()
+    }
+
     static func loadServerURL() -> String {
-        read(account: urlAccount) ?? ""
+        ensureLoaded()
+        lock.lock()
+        defer { lock.unlock() }
+        return cachedURL
     }
 
     static func loadToken() -> String {
-        read(account: tokenAccount) ?? ""
+        ensureLoaded()
+        lock.lock()
+        defer { lock.unlock() }
+        return cachedToken
     }
 
     static func save(serverURL: String, token: String) {
         let normalized = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let cleanToken = token.trimmingCharacters(in: .whitespacesAndNewlines)
         write(account: urlAccount, value: normalized)
-        write(account: tokenAccount, value: token.trimmingCharacters(in: .whitespacesAndNewlines))
+        write(account: tokenAccount, value: cleanToken)
+        lock.lock()
+        cachedURL = normalized
+        cachedToken = cleanToken
+        loaded = true
+        lock.unlock()
     }
 
     static func clear() {
         delete(account: urlAccount)
         delete(account: tokenAccount)
+        lock.lock()
+        cachedURL = ""
+        cachedToken = ""
+        loaded = true
+        lock.unlock()
     }
 
     static var isConfigured: Bool {
-        !loadServerURL().isEmpty && !loadToken().isEmpty
+        ensureLoaded()
+        lock.lock()
+        defer { lock.unlock() }
+        return !cachedURL.isEmpty && !cachedToken.isEmpty
     }
 
     // MARK: - Keychain Helpers

@@ -49,7 +49,7 @@ struct MealCardView: View {
             )
 
             // Sorted food rows (staple -> oil -> sides already guaranteed by backend)
-            VStack(spacing: 5) {
+            VStack(spacing: 10) {
                 ForEach(meal.foods) { food in
                     HStack(alignment: .firstTextBaseline) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -69,7 +69,7 @@ struct MealCardView: View {
                     }
                 }
             }
-            .padding(.top, 3)
+            .padding(.top, 6)
         }
         .whiteCard(padding: 16, radius: 20)
     }

@@ -2,6 +2,9 @@ import Foundation
 
 enum SnapshotCache {
     private static let folderName = "meday_snapshots"
+    private static let ioQueue = DispatchQueue(label: "com.yezi.meday.snapshot", qos: .utility)
+    private static let encoder = JSONEncoder()
+    private static let decoder = JSONDecoder()
 
     private static var directory: URL {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
@@ -12,16 +15,18 @@ enum SnapshotCache {
         return dir
     }
 
-    static func save<T: Encodable>(_ value: T, key: String) {
-        let url = directory.appendingPathComponent("\(key).json")
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: url, options: .atomic)
+    static func save<T: Encodable & Sendable>(_ value: T, key: String) {
+        ioQueue.async {
+            let url = directory.appendingPathComponent("\(key).json")
+            guard let data = try? encoder.encode(value) else { return }
+            try? data.write(to: url, options: .atomic)
+        }
     }
 
     static func load<T: Decodable>(_ type: T.Type, key: String) -> T? {
         let url = directory.appendingPathComponent("\(key).json")
         guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(type, from: data)
+        return try? decoder.decode(type, from: data)
     }
 
     static func totalBytes() -> Int64 {
@@ -36,13 +41,27 @@ enum SnapshotCache {
     }
 
     static func sizeLabel() -> String {
-        let bytes = Double(totalBytes())
+        formatBytes(totalBytes())
+    }
+
+    static func sizeLabelAsync() async -> String {
+        await withCheckedContinuation { cont in
+            ioQueue.async {
+                cont.resume(returning: formatBytes(totalBytes()))
+            }
+        }
+    }
+
+    private static func formatBytes(_ total: Int64) -> String {
+        let bytes = Double(total)
         if bytes < 1024 { return "0 KB" }
         if bytes < 1024 * 1024 { return String(format: "%.0f KB", bytes / 1024.0) }
         return String(format: "%.1f MB", bytes / (1024.0 * 1024.0))
     }
 
     static func clearAll() {
-        try? FileManager.default.removeItem(at: directory)
+        ioQueue.async {
+            try? FileManager.default.removeItem(at: directory)
+        }
     }
 }

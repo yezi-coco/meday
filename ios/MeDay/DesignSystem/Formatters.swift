@@ -11,6 +11,7 @@ enum AppFormatters {
 
     static let isoDate: DateFormatter = makeDate("yyyy-MM-dd", locale: Locale(identifier: "en_US_POSIX"))
     static let isoMonth: DateFormatter = makeDate("yyyy-MM", locale: Locale(identifier: "en_US_POSIX"))
+    static let yearMonthCN: DateFormatter = makeDate("yyyy年M月", locale: zhCN)
     static let monthDay: DateFormatter = makeDate("M月d日", locale: zhCN)
     static let monthDayWeekday: DateFormatter = makeDate("M月d日 · EEEE", locale: zhCN)
     static let monthDayShort: DateFormatter = makeDate("M/d", locale: zhCN)
@@ -77,6 +78,14 @@ enum AppFormatters {
         if cal.isDateInToday(date) { return "\(d) · 今天" }
         if cal.isDateInYesterday(date) { return "\(d) · 昨天" }
         if cal.isDateInTomorrow(date) { return "\(d) · 明天" }
+        let weekday = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+        let idx = cal.component(.weekday, from: date) - 1
+        return "\(d) · \(weekday[max(0, min(6, idx))])"
+    }
+
+    static func monthDayWeekdayShort(_ date: Date) -> String {
+        let cal = Calendar.current
+        let d = monthDay.string(from: date)
         let weekday = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
         let idx = cal.component(.weekday, from: date) - 1
         return "\(d) · \(weekday[max(0, min(6, idx))])"

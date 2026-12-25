@@ -1,9 +1,13 @@
 import SwiftUI
+import UIKit
 
 struct TodayView: View {
     @EnvironmentObject var store: SyncStore
     @EnvironmentObject var appState: AppState
     @State private var showDatePicker = false
+    @State private var scrolledDayOffset: Int? = 0
+
+    private let dayOffsets: [Int] = Array(-60...7)
 
     private let mealOrder: [(code: String, label: String, icon: String)] = [
         ("breakfast", "早餐", "sunrise.fill"),
@@ -14,58 +18,97 @@ struct TodayView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 14) {
-                        Color.clear.frame(height: 1).id("todayTop")
+            ZStack(alignment: .top) {
+                Palette.canvas.ignoresSafeArea()
 
-                        FloatingTopBar(
-                            title: "今日",
-                            leadingIcon: "calendar",
-                            leadingAction: { showDatePicker = true }
-                        )
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 14) {
+                            Color.clear.frame(height: 1).id("todayTop")
 
-                        if store.isUnauthorized {
-                            unauthorizedBanner
-                        }
+                            FloatingTopBar(
+                                title: "今日",
+                                leadingIcon: "calendar",
+                                leadingAction: { showDatePicker = true }
+                            )
+                            .padding(.horizontal, 16)
 
-                        if let dash = store.dashboard {
-                            todayGoalCard(dash)
-
-                            HStack(alignment: .firstTextBaseline) {
-                                Text("今日餐食")
-                                    .font(.app(20, weight: .bold))
-                                    .foregroundColor(Palette.textPrimary)
-                                Spacer()
-                                Text("已记 \(dash.meals.count) 餐")
-                                    .font(.app(12))
-                                    .foregroundColor(Palette.textTertiary)
+                            if store.isUnauthorized {
+                                unauthorizedBanner
+                                    .padding(.horizontal, 16)
                             }
-                            .padding(.horizontal, 2)
-                            .padding(.top, 4)
 
-                            // Chronological order: 早餐 → 午餐 → 下午茶 → 晚餐
-                            ForEach(mealOrder, id: \.code) { slot in
-                                if let meal = dash.meals.first(where: { $0.type == slot.code }) {
-                                    MealCardView(meal: meal)
-                                } else {
-                                    EmptyMealSlotCard(label: slot.label, iconName: slot.icon)
+                            if let dash = store.dashboard {
+                                let activeDash = store.cachedDashboard(for: store.viewedDate) ?? dash
+
+                                // Native 120fps horizontal peeking carousel (Scheme B2 - 20%)
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    LazyHStack(spacing: 12) {
+                                        ForEach(dayOffsets, id: \.self) { off in
+                                            let pageDate = dateForOffset(off)
+                                            let pageDash = store.cachedDashboard(for: pageDate)
+                                            todayGoalCard(date: pageDate, dash: pageDash, fallbackTarget: dash.target)
+                                                .containerRelativeFrame(.horizontal)
+                                                .focusCarouselTransition()
+                                                .id(off)
+                                        }
+                                    }
+                                    .scrollTargetLayout()
                                 }
+                                .contentMargins(.horizontal, 16, for: .scrollContent)
+                                .scrollTargetBehavior(.viewAligned)
+                                .scrollPosition(id: $scrolledDayOffset)
+                                .scrollClipDisabled()
+                                .onAppear {
+                                    let initialOff = offsetForDate(store.viewedDate)
+                                    scrolledDayOffset = initialOff
+                                    store.prefetchAdjacentDays(around: store.viewedDate)
+                                }
+                                .onChange(of: scrolledDayOffset) { _, newOff in
+                                    guard let newOff else { return }
+                                    let curOff = offsetForDate(store.viewedDate)
+                                    guard newOff != curOff else { return }
+                                    let target = dateForOffset(newOff)
+                                    Haptics.impact()
+                                    store.viewedDate = target
+                                    store.scheduleRefreshToday()
+                                    store.prefetchAdjacentDays(around: target)
+                                }
+                                .onChange(of: store.viewedDate) { _, newDate in
+                                    let targetOff = offsetForDate(newDate)
+                                    if scrolledDayOffset != targetOff {
+                                        withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+                                            scrolledDayOffset = targetOff
+                                        }
+                                    }
+                                }
+
+                                // Chronological meal cards for active date
+                                VStack(spacing: 14) {
+                                    ForEach(mealOrder, id: \.code) { slot in
+                                        if let meal = activeDash.meals.first(where: { $0.type == slot.code }) {
+                                            MealCardView(meal: meal)
+                                        } else {
+                                            EmptyMealSlotCard(label: slot.label, iconName: slot.icon)
+                                        }
+                                    }
+                                }
+                                .padding(.horizontal, 16)
+                                .animation(.easeInOut(duration: 0.18), value: activeDash.viewedDate)
+                            } else {
+                                emptyPlaceholder
+                                    .padding(.horizontal, 16)
                             }
-                        } else {
-                            emptyPlaceholder
                         }
+                        .padding(.top, 4)
+                        .padding(.bottom, Palette.scrollBottomInset)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 102)
-                }
-                .background(Palette.canvas.ignoresSafeArea())
-                .refreshable {
-                    await store.refreshAll()
-                }
-                .onChange(of: appState.scrollToTopToken[.today] ?? 0) { _, _ in
-                    withAnimation { proxy.scrollTo("todayTop", anchor: .top) }
+                    .refreshable {
+                        await store.refreshAll()
+                    }
+                    .onChange(of: appState.scrollToTopToken[.today] ?? 0) { _, _ in
+                        withAnimation { proxy.scrollTo("todayTop", anchor: .top) }
+                    }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -75,38 +118,21 @@ struct TodayView: View {
         }
     }
 
-    private func todayGoalCard(_ dash: DashboardDTO) -> some View {
-        let target = dash.target
-        let macros = dash.day.macrosG
+    private func todayGoalCard(date: Date, dash: DashboardDTO?, fallbackTarget: TargetDTO) -> some View {
+        let target = dash?.target ?? fallbackTarget
+        let intake = dash?.day.intakeKcal ?? 0
+        let heatState = dash?.day.heatState ?? "good"
+        let macros = dash?.day.macrosG ?? MacroGramsDTO(carb: 0, protein: 0, fat: 0)
+        let meals = dash?.meals ?? []
+        let isToday = Calendar.current.isDateInToday(date)
 
         return VStack(spacing: 12) {
-            HStack {
-                Text("今日目标")
-                    .font(.app(15.5, weight: .bold))
-                    .foregroundColor(Palette.textPrimary)
-                Spacer()
-                HStack(spacing: 8) {
-                    Button { stepDay(-1) } label: {
-                        Image(systemName: "chevron.left").font(.system(size: 10, weight: .bold))
-                    }
-                    Text(AppFormatters.relativeDateBadge(store.viewedDate))
-                        .font(.app(11, weight: .semibold))
-                        .foregroundColor(Palette.textPrimary)
-                    Button { stepDay(1) } label: {
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .bold))
-                    }
-                }
-                .foregroundColor(Palette.textSecondary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Palette.metricBg))
-            }
-
             SemiArcGauge(
-                intake: dash.day.intakeKcal,
+                intake: intake,
                 target: target.kcal,
-                heatState: dash.day.heatState
+                heatState: heatState
             )
+            .padding(.top, 14)
 
             // 3 equal #F3F4F6 macro sub-cards (clean rings, NO redundant micro-bars)
             HStack(spacing: 8) {
@@ -116,7 +142,7 @@ struct TodayView: View {
                     target: target.carbG,
                     color: Palette.green,
                     inkColor: Palette.greenDeep,
-                    segments: segments(from: dash.meals, keyPath: \.carbG)
+                    segments: segments(from: meals, keyPath: \.carbG)
                 )
                 macroSubCard(
                     title: "蛋白质",
@@ -124,7 +150,7 @@ struct TodayView: View {
                     target: target.proteinG,
                     color: Palette.red,
                     inkColor: Palette.redDeep,
-                    segments: segments(from: dash.meals, keyPath: \.proteinG)
+                    segments: segments(from: meals, keyPath: \.proteinG)
                 )
                 macroSubCard(
                     title: "脂肪",
@@ -132,9 +158,35 @@ struct TodayView: View {
                     target: target.fatG,
                     color: Palette.amber,
                     inkColor: Palette.amberDeep,
-                    segments: segments(from: dash.meals, keyPath: \.fatG)
+                    segments: segments(from: meals, keyPath: \.fatG)
                 )
             }
+        }
+        .opacity(dash == nil ? 0.55 : 1.0)
+        .overlay(alignment: .top) {
+            // Fixed overlay header: 0pt height delta between today and non-today
+            HStack {
+                Text(AppFormatters.monthDayWeekdayShort(date))
+                    .font(.app(13.5, weight: .bold))
+                    .foregroundColor(Palette.textPrimary)
+                Spacer()
+                Button {
+                    Haptics.impact()
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+                        scrolledDayOffset = 0
+                    }
+                } label: {
+                    Text("回到今天")
+                        .font(.app(11, weight: .semibold))
+                        .foregroundColor(Palette.blue)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Palette.blueBg))
+                }
+                .buttonStyle(.plain)
+            }
+            .opacity(isToday ? 0 : 1)
+            .allowsHitTesting(!isToday)
         }
         .whiteCard(padding: 16, radius: 20)
     }
@@ -209,15 +261,18 @@ struct TodayView: View {
         }
     }
 
-    private func stepDay(_ delta: Int) {
+    private func dateForOffset(_ off: Int) -> Date {
         let cal = Calendar.current
-        guard let next = cal.date(byAdding: .day, value: delta, to: store.viewedDate) else { return }
         let today = cal.startOfDay(for: Date())
-        let minDay = cal.date(byAdding: .day, value: -60, to: today)!
-        let maxDay = cal.date(byAdding: .day, value: 7, to: today)!
-        guard next >= minDay && next <= maxDay else { return }
-        store.viewedDate = next
-        Task { await store.refreshDashboard() }
+        return cal.date(byAdding: .day, value: off, to: today) ?? today
+    }
+
+    private func offsetForDate(_ date: Date) -> Int {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let target = cal.startOfDay(for: date)
+        let days = cal.dateComponents([.day], from: today, to: target).day ?? 0
+        return max(-60, min(7, days))
     }
 
     private var datePickerSheet: some View {
@@ -230,9 +285,15 @@ struct TodayView: View {
                     selection: Binding(
                         get: { store.viewedDate },
                         set: { newVal in
-                            store.viewedDate = cal.startOfDay(for: newVal)
+                            let target = cal.startOfDay(for: newVal)
                             showDatePicker = false
-                            Task { await store.refreshDashboard() }
+                            let off = offsetForDate(target)
+                            store.viewedDate = target
+                            store.scheduleRefreshToday()
+                            store.prefetchAdjacentDays(around: target)
+                            withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+                                scrolledDayOffset = off
+                            }
                         }
                     ),
                     in: cal.date(byAdding: .day, value: -60, to: today)!...cal.date(byAdding: .day, value: 7, to: today)!,
@@ -242,9 +303,10 @@ struct TodayView: View {
                 .padding()
 
                 Button("回到今天") {
-                    store.viewedDate = today
                     showDatePicker = false
-                    Task { await store.refreshDashboard() }
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+                        scrolledDayOffset = 0
+                    }
                 }
                 .font(.app(14, weight: .semibold))
                 .foregroundColor(Palette.blue)

@@ -16,8 +16,6 @@ final class AppState: ObservableObject {
         withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
             selectedTab = .today
         }
-        Task {
-            await store.refreshDashboard()
-        }
+        store.scheduleRefreshToday()
     }
 }

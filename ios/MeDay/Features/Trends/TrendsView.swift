@@ -6,44 +6,53 @@ struct TrendsView: View {
     @EnvironmentObject var store: SyncStore
     @EnvironmentObject var appState: AppState
 
-    @State private var selectedBarDate: String?
-    @State private var selectedWeightDate: String?
     @State private var sheetDay: DayItemDTO?
-    @State private var monthOffset: Int = 0
-
-    private let haptic = UIImpactFeedbackGenerator(style: .light)
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 14) {
-                        Color.clear.frame(height: 1).id("trendsTop")
+            ZStack(alignment: .top) {
+                Palette.canvas.ignoresSafeArea()
 
-                        // Minimal centered header (NO calendar button, NO refresh button)
-                        FloatingTopBar(title: "趋势")
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 14) {
+                            Color.clear.frame(height: 1).id("trendsTop")
 
-                        if let dash = store.dashboard {
-                            periodOverviewCard(dash)
-                            calendarCard(dash)
-                            weightTrendCard(dash)
-                        } else {
-                            ProgressView()
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 60)
-                                .whiteCard()
+                            // Minimal centered header (NO calendar button, NO refresh button)
+                            FloatingTopBar(title: "趋势")
+                                .padding(.horizontal, 16)
+
+                            if let dash = store.dashboard {
+                                PeriodOverviewCarouselView(
+                                    fallbackPeriod: store.periodOverview ?? dash.period,
+                                    calibratedAvgBurn7d: dash.calibratedAvgBurn7d,
+                                    targetKcal: dash.target.kcal
+                                )
+                                CalendarCardView(
+                                    fallbackCalendar: store.calendarData ?? dash.calendar,
+                                    todayISO: dash.today,
+                                    onSelectDay: { sheetDay = $0 }
+                                )
+                                .padding(.horizontal, 16)
+                                WeightTrendCardView(weights: dash.weights)
+                                    .padding(.horizontal, 16)
+                            } else {
+                                ProgressView()
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 60)
+                                    .whiteCard()
+                                    .padding(.horizontal, 16)
+                            }
                         }
+                        .padding(.top, 4)
+                        .padding(.bottom, Palette.scrollBottomInset)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 102)
-                }
-                .background(Palette.canvas.ignoresSafeArea())
-                .refreshable {
-                    await store.refreshAll()
-                }
-                .onChange(of: appState.scrollToTopToken[.trends] ?? 0) { _, _ in
-                    withAnimation { proxy.scrollTo("trendsTop", anchor: .top) }
+                    .refreshable {
+                        await store.refreshAll()
+                    }
+                    .onChange(of: appState.scrollToTopToken[.trends] ?? 0) { _, _ in
+                        withAnimation { proxy.scrollTo("trendsTop", anchor: .top) }
+                    }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -60,193 +69,25 @@ struct TrendsView: View {
         }
     }
 
-    // MARK: - Card 1: 周概览 / 月概览
+}
 
-    private func periodOverviewCard(_ dash: DashboardDTO) -> some View {
-        let p = dash.period
-        let burnRef = p.avgBurnKcal > 0 ? p.avgBurnKcal : dash.calibratedAvgBurn7d
-        let planRef = dash.target.kcal
-        let scrubbed = p.days.first { $0.date == selectedBarDate }
+// MARK: - Isolated Card 2: 营养日历
 
-        return VStack(spacing: 13) {
-            HStack {
-                segmentedScope
-                Spacer()
-                Text(periodLabel(p))
-                    .font(.app(11, weight: .semibold))
-                    .foregroundColor(Palette.textPrimary)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(Capsule().fill(Palette.metricBg))
-            }
+private struct CalendarCardView: View {
+    @EnvironmentObject var store: SyncStore
+    let fallbackCalendar: CalendarMonthDTO
+    let todayISO: String
+    let onSelectDay: (DayItemDTO) -> Void
 
-            HStack(spacing: 12) {
-                AccentMetricColumn(
-                    accentColor: Palette.blue,
-                    value: AppFormatters.int(p.avgIntakeKcal),
-                    unit: "kcal",
-                    label: "日均摄入"
-                )
-                AccentMetricColumn(
-                    accentColor: Palette.green,
-                    value: AppFormatters.int(p.avgBurnKcal),
-                    unit: "kcal",
-                    label: "日均消耗"
-                )
-            }
+    @State private var monthOffset: Int = 0
 
-            // Unified #F3F4F6 3-col strip matching Training page
-            MetricGridStrip(items: [
-                MetricCellItem(
-                    value: "\(AppFormatters.signedInt(p.totalNetKcal)) kcal",
-                    valueColor: p.totalNetKcal <= 0 ? Palette.greenDeep : Palette.redDeep,
-                    label: p.scope == "month" ? "月盈亏" : "周盈亏"
-                ),
-                MetricCellItem(
-                    value: p.weightDeltaKg.map { String(format: "%+.2f kg", $0) } ?? "—",
-                    label: "周期掉秤"
-                ),
-                MetricCellItem(
-                    value: "\(p.completeDays) 天",
-                    label: "完整日"
-                ),
-            ])
-
-            // Fixed reading bar during Drag Scrub (prevents finger occlusion)
-            if let s = scrubbed {
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(s.date)
-                            .font(.app(11, weight: .bold))
-                            .foregroundColor(Palette.textPrimary)
-                        Text("摄入 \(AppFormatters.int(s.intakeKcal)) · 消耗 \(AppFormatters.int(s.burnRefKcal)) kcal")
-                            .font(.num(10.5))
-                            .foregroundColor(Palette.textSecondary)
-                    }
-                    Spacer()
-                    if let net = s.netKcal {
-                        Text("盈亏 \(AppFormatters.signedInt(net))")
-                            .font(.num(10.5, weight: .semibold))
-                            .foregroundColor(net <= 0 ? Palette.greenDeep : Palette.redDeep)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(Capsule().fill(net <= 0 ? Palette.greenBg : Palette.redBg))
-                    }
-                }
-                .padding(.horizontal, 11)
-                .padding(.vertical, 7)
-                .background(
-                    RoundedRectangle(cornerRadius: 11)
-                        .fill(Palette.metricBg)
-                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(Palette.blue.opacity(0.22), lineWidth: 0.8))
-                )
-            }
-
-            // Right-aligned dashed legend above full-width symmetric chart
-            HStack(spacing: 12) {
-                Spacer()
-                legendDash("消耗 \(AppFormatters.int(burnRef))", color: Palette.redDeep)
-                legendDash("计划 \(AppFormatters.int(planRef))", color: Palette.blue)
-            }
-
-            Chart {
-                if burnRef > 0 {
-                    RuleMark(y: .value("消耗", burnRef))
-                        .foregroundStyle(Palette.red.opacity(0.58))
-                        .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
-                }
-                if planRef > 0 {
-                    RuleMark(y: .value("计划", planRef))
-                        .foregroundStyle(Palette.blue.opacity(0.58))
-                        .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
-                }
-                ForEach(p.days) { d in
-                    let isSelected = (selectedBarDate == nil || selectedBarDate == d.date)
-                    let val = max(d.intakeKcal, d.heatState == "missing" ? 180 : 0)
-                    BarMark(
-                        x: .value("日期", shortBarLabel(d.date, scope: p.scope)),
-                        y: .value("热量", val),
-                        width: p.scope == "week" ? .fixed(22) : .automatic
-                    )
-                    .foregroundStyle(Palette.heatColor(for: d.heatState).opacity(isSelected ? 1.0 : 0.3))
-                    .cornerRadius(5)
-                }
-            }
-            .chartYAxis(.hidden)
-            .chartXAxis {
-                AxisMarks { _ in
-                    AxisValueLabel()
-                        .font(.app(10))
-                        .foregroundStyle(Palette.textTertiary)
-                }
-            }
-            .chartOverlay { proxy in
-                GeometryReader { geo in
-                    Rectangle()
-                        .fill(Color.clear)
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { value in
-                                    guard let plotFrame = proxy.plotFrame else { return }
-                                    let x = value.location.x - geo[plotFrame].origin.x
-                                    guard x >= 0, x <= proxy.plotSize.width else { return }
-                                    let idx = min(p.days.count - 1, max(0, Int((x / proxy.plotSize.width) * CGFloat(p.days.count))))
-                                    let targetDate = p.days[idx].date
-                                    if targetDate != selectedBarDate {
-                                        selectedBarDate = targetDate
-                                        haptic.impactOccurred()
-                                    }
-                                }
-                                .onEnded { _ in
-                                    selectedBarDate = nil
-                                }
-                        )
-                }
-            }
-            .frame(height: 150)
-        }
-        .whiteCard(padding: 16, radius: 20)
-    }
-
-    private var segmentedScope: some View {
-        HStack(spacing: 2) {
-            ForEach([("week", "周概览"), ("month", "月概览")], id: \.0) { code, label in
-                let act = (store.periodScope == code)
-                Button {
-                    guard !act else { return }
-                    withAnimation(.easeInOut(duration: 0.18)) {
-                        store.periodScope = code
-                    }
-                    Task { await store.refreshDashboard() }
-                } label: {
-                    Text(label)
-                        .font(.app(11, weight: act ? .semibold : .medium))
-                        .foregroundColor(act ? Palette.textPrimary : Palette.textSecondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule()
-                                .fill(act ? Color.white : Color.clear)
-                                .shadow(color: .black.opacity(act ? 0.08 : 0), radius: 3, x: 0, y: 1)
-                        )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(3)
-        .background(Capsule().fill(Color(hex: 0xEFEFF4)))
-    }
-
-    // MARK: - Card 2: 营养日历（左右滑动直接切月，月标题深灰黑）
-
-    private func calendarCard(_ dash: DashboardDTO) -> some View {
-        let calData = dash.calendar
+    var body: some View {
+        let calData = store.calendarData ?? fallbackCalendar
         let parts = calData.month.split(separator: "-")
         let year = parts.first.map(String.init) ?? "2026"
         let monthNum = parts.count > 1 ? (Int(parts[1]) ?? 12) : 12
 
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text("\(monthNum)月")
                     .font(.app(20, weight: .bold))
@@ -267,10 +108,12 @@ struct TrendsView: View {
                 }
             }
 
-            // Swipe left/right to switch month (NO clickable month pill!)
             TabView(selection: $monthOffset) {
                 ForEach(-6...0, id: \.self) { off in
-                    calendarMonthGrid(calData.days, todayISO: dash.today)
+                    let pageKey = monthKey(offset: off)
+                    let pageDays = store.calendarCache[pageKey]?.days
+                        ?? (calData.month == pageKey ? calData.days : [])
+                    calendarMonthGrid(pageDays)
                         .tag(off)
                 }
             }
@@ -281,7 +124,7 @@ struct TrendsView: View {
                 let base = cal.startOfDay(for: Date())
                 if let target = cal.date(byAdding: .month, value: newOff, to: base) {
                     store.calendarMonth = target
-                    Task { await store.refreshDashboard() }
+                    store.scheduleRefreshCalendar()
                 }
             }
 
@@ -310,13 +153,12 @@ struct TrendsView: View {
         .whiteCard(padding: 16, radius: 20)
     }
 
-    private func calendarMonthGrid(_ days: [DayItemDTO], todayISO: String) -> some View {
+    private func calendarMonthGrid(_ days: [DayItemDTO]) -> some View {
         let firstWeekdayPad: Int = {
             guard let first = days.first, let d = AppFormatters.parseISO(first.date) else { return 0 }
-            let wd = Calendar.current.component(.weekday, from: d) // 1=Sun, 2=Mon...
+            let wd = Calendar.current.component(.weekday, from: d)
             return (wd + 5) % 7
         }()
-
         let cells: [DayItemDTO?] = Array(repeating: nil, count: firstWeekdayPad) + days.map { Optional($0) }
 
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 6) {
@@ -328,7 +170,7 @@ struct TrendsView: View {
 
                     Button {
                         guard !isFuture && day.intakeKcal > 0 else { return }
-                        sheetDay = day
+                        onSelectDay(day)
                     } label: {
                         VStack(spacing: 2) {
                             if isToday {
@@ -368,13 +210,27 @@ struct TrendsView: View {
         }
     }
 
-    // MARK: - Card 3: 体重趋势 & BMI
+    private func monthKey(offset: Int) -> String {
+        let cal = Calendar.current
+        let base = cal.startOfDay(for: Date())
+        let target = cal.date(byAdding: .month, value: offset, to: base) ?? base
+        return AppFormatters.isoMonth.string(from: target)
+    }
+}
 
-    private func weightTrendCard(_ dash: DashboardDTO) -> some View {
-        let w = dash.weights
+// MARK: - Isolated Card 3: 体重趋势 & BMI
+
+private struct WeightTrendCardView: View {
+    @EnvironmentObject var store: SyncStore
+    let weights: WeightsSummaryDTO
+
+    @State private var selectedWeightDate: String?
+
+    var body: some View {
+        let w = weights
         let scrubbedW = w.series.first { $0.date == selectedWeightDate }
 
-        return VStack(spacing: 10) {
+        VStack(spacing: 10) {
             HStack {
                 Text("体重趋势")
                     .font(.app(15.5, weight: .bold))
@@ -426,6 +282,7 @@ struct TrendsView: View {
             if w.series.count >= 2 {
                 let minKg = (w.series.map(\.kg).min() ?? 60) - 0.4
                 let maxKg = (w.series.map(\.kg).max() ?? 66) + 0.4
+                let weightDates = w.series.map(\.date)
 
                 Chart {
                     ForEach(w.series) { pt in
@@ -460,7 +317,28 @@ struct TrendsView: View {
                         .lineStyle(StrokeStyle(lineWidth: 2.4, lineCap: .round))
                         .interpolationMethod(.catmullRom)
                     }
+
+                    if let s = scrubbedW {
+                        RuleMark(x: .value("日期", s.date))
+                            .foregroundStyle(Palette.textSecondary.opacity(0.45))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        RuleMark(y: .value("体重", s.kg))
+                            .foregroundStyle(Palette.green.opacity(0.55))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        PointMark(
+                            x: .value("日期", s.date),
+                            y: .value("体重", s.kg)
+                        )
+                        .symbol {
+                            Circle()
+                                .fill(Palette.green)
+                                .frame(width: 9, height: 9)
+                                .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                                .shadow(color: Palette.green.opacity(0.35), radius: 3)
+                        }
+                    }
                 }
+                .chartXScale(domain: weightDates)
                 .chartYScale(domain: minKg...maxKg)
                 .chartXAxis(.hidden)
                 .chartOverlay { proxy in
@@ -471,14 +349,19 @@ struct TrendsView: View {
                             .gesture(
                                 DragGesture(minimumDistance: 0)
                                     .onChanged { value in
-                                        guard let plotFrame = proxy.plotFrame else { return }
+                                        guard !weightDates.isEmpty, let plotFrame = proxy.plotFrame else { return }
                                         let x = value.location.x - geo[plotFrame].origin.x
                                         guard x >= 0, x <= proxy.plotSize.width else { return }
-                                        let idx = min(w.series.count - 1, max(0, Int((x / proxy.plotSize.width) * CGFloat(w.series.count))))
-                                        let d = w.series[idx].date
+                                        let d: String = {
+                                            if let hit = proxy.value(atX: x, as: String.self), weightDates.contains(hit) {
+                                                return hit
+                                            }
+                                            let idx = min(weightDates.count - 1, max(0, Int((x / proxy.plotSize.width) * CGFloat(weightDates.count))))
+                                            return weightDates[idx]
+                                        }()
                                         if d != selectedWeightDate {
                                             selectedWeightDate = d
-                                            haptic.impactOccurred()
+                                            Haptics.impact()
                                         }
                                     }
                                     .onEnded { _ in selectedWeightDate = nil }
@@ -498,8 +381,360 @@ struct TrendsView: View {
         }
         .whiteCard(padding: 16, radius: 20)
     }
+}
 
-    // MARK: - Helpers
+// MARK: - Native Horizontal Peeking Carousel for 周概览 / 月概览 (Scheme B2 - 20%)
+
+private struct PeriodOverviewCarouselView: View {
+    @EnvironmentObject var store: SyncStore
+    let fallbackPeriod: PeriodOverviewDTO
+    let calibratedAvgBurn7d: Double
+    let targetKcal: Double
+
+    private let periodOffsets: [Int] = Array(-12...0)
+    @State private var scrolledOffset: Int? = 0
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 12) {
+                ForEach(periodOffsets, id: \.self) { off in
+                    let refDate = dateForOffset(off, scope: store.periodScope)
+                    let cached = store.cachedPeriod(scope: store.periodScope, refDate: refDate)
+                        ?? (off == 0 && fallbackPeriod.scope == store.periodScope ? fallbackPeriod : nil)
+
+                    PeriodOverviewCardView(
+                        period: cached,
+                        refDate: refDate,
+                        scope: store.periodScope,
+                        isCurrent: off == 0,
+                        calibratedAvgBurn7d: calibratedAvgBurn7d,
+                        targetKcal: targetKcal,
+                        periodScope: $store.periodScope,
+                        onReturnCurrent: {
+                            Haptics.impact()
+                            withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
+                                scrolledOffset = 0
+                            }
+                        },
+                        onChangeScope: {
+                            let today = Calendar.current.startOfDay(for: Date())
+                            store.periodRefDate = today
+                            scrolledOffset = 0
+                            store.scheduleRefreshPeriod()
+                            store.prefetchAdjacentPeriods(scope: store.periodScope, around: today)
+                        }
+                    )
+                    .containerRelativeFrame(.horizontal)
+                    .focusCarouselTransition()
+                    .id(off)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollPosition(id: $scrolledOffset)
+        .scrollClipDisabled()
+        .onAppear {
+            let initial = offsetForDate(store.periodRefDate, scope: store.periodScope)
+            scrolledOffset = initial
+            store.prefetchAdjacentPeriods(scope: store.periodScope, around: store.periodRefDate)
+        }
+        .onChange(of: scrolledOffset) { _, newOff in
+            guard let newOff else { return }
+            let curOff = offsetForDate(store.periodRefDate, scope: store.periodScope)
+            guard newOff != curOff else { return }
+            let ref = dateForOffset(newOff, scope: store.periodScope)
+            Haptics.impact()
+            store.periodRefDate = ref
+            store.scheduleRefreshPeriod()
+            store.prefetchAdjacentPeriods(scope: store.periodScope, around: ref)
+        }
+    }
+
+    private func dateForOffset(_ off: Int, scope: String) -> Date {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        if scope == "month" {
+            return cal.date(byAdding: .month, value: off, to: today) ?? today
+        }
+        return cal.date(byAdding: .day, value: off * 7, to: today) ?? today
+    }
+
+    private func offsetForDate(_ date: Date, scope: String) -> Int {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let target = cal.startOfDay(for: date)
+        if scope == "month" {
+            let tComps = cal.dateComponents([.year, .month], from: target)
+            let cComps = cal.dateComponents([.year, .month], from: today)
+            let months = (tComps.year! - cComps.year!) * 12 + (tComps.month! - cComps.month!)
+            return max(-12, min(0, months))
+        }
+        let mToday = mondayOf(today)
+        let mTarget = mondayOf(target)
+        let days = cal.dateComponents([.day], from: mToday, to: mTarget).day ?? 0
+        return max(-12, min(0, days / 7))
+    }
+
+    private func mondayOf(_ date: Date) -> Date {
+        let cal = Calendar.current
+        let d = cal.startOfDay(for: date)
+        let wd = cal.component(.weekday, from: d)
+        let daysFromMon = (wd + 5) % 7
+        return cal.date(byAdding: .day, value: -daysFromMon, to: d) ?? d
+    }
+}
+
+// MARK: - Single Period Card Inside Native Carousel
+
+private struct PeriodOverviewCardView: View {
+    let period: PeriodOverviewDTO?
+    let refDate: Date
+    let scope: String
+    let isCurrent: Bool
+    let calibratedAvgBurn7d: Double
+    let targetKcal: Double
+    @Binding var periodScope: String
+    let onReturnCurrent: () -> Void
+    let onChangeScope: () -> Void
+
+    @State private var selectedBarDate: String?
+
+    var body: some View {
+        let burnRef = (period?.avgBurnKcal ?? 0) > 0 ? (period?.avgBurnKcal ?? 0) : calibratedAvgBurn7d
+        let planRef = targetKcal
+        let days = period?.days ?? []
+        let scrubbed = days.first { $0.date == selectedBarDate }
+        let orderedDates = days.map(\.date)
+
+        VStack(spacing: 13) {
+            HStack(spacing: 8) {
+                segmentedScope
+                Spacer(minLength: 4)
+                if !isCurrent {
+                    Button(action: onReturnCurrent) {
+                        Text(scope == "month" ? "回到本月" : "回到本周")
+                            .font(.app(10.5, weight: .semibold))
+                            .foregroundColor(Palette.blue)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Palette.blueBg))
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text(labelText)
+                    .font(.app(11, weight: .semibold))
+                    .foregroundColor(Palette.textPrimary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(Palette.metricBg))
+                    .lineLimit(1)
+            }
+
+            HStack(spacing: 12) {
+                AccentMetricColumn(
+                    accentColor: Palette.blue,
+                    value: period.map { AppFormatters.int($0.avgIntakeKcal) } ?? "—",
+                    unit: "kcal",
+                    label: "日均摄入"
+                )
+                AccentMetricColumn(
+                    accentColor: Palette.green,
+                    value: period.map { AppFormatters.int($0.avgBurnKcal) } ?? "—",
+                    unit: "kcal",
+                    label: "日均消耗"
+                )
+            }
+
+            MetricGridStrip(items: [
+                MetricCellItem(
+                    value: period.map { "\(AppFormatters.signedInt($0.totalNetKcal)) kcal" } ?? "—",
+                    valueColor: (period?.totalNetKcal ?? 0) <= 0 ? Palette.greenDeep : Palette.redDeep,
+                    label: scope == "month" ? "月盈亏" : "周盈亏"
+                ),
+                MetricCellItem(
+                    value: period?.weightDeltaKg.map { String(format: "%+.2f kg", $0) } ?? "—",
+                    label: "周期掉秤"
+                ),
+                MetricCellItem(
+                    value: period.map { "\($0.completeDays) 天" } ?? "—",
+                    label: "完整日"
+                ),
+            ])
+
+            HStack(spacing: 10) {
+                if let s = scrubbed {
+                    HStack(spacing: 6) {
+                        Text(String(s.date.suffix(5)))
+                            .font(.num(11, weight: .bold))
+                            .foregroundColor(Palette.textPrimary)
+                        Text("摄入 \(AppFormatters.int(s.intakeKcal)) / 消耗 \(AppFormatters.int(s.burnRefKcal))")
+                            .font(.num(10.5))
+                            .foregroundColor(Palette.textSecondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                    if let net = s.netKcal {
+                        Text("盈亏 \(AppFormatters.signedInt(net))")
+                            .font(.num(10, weight: .semibold))
+                            .foregroundColor(net <= 0 ? Palette.greenDeep : Palette.redDeep)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(Capsule().fill(net <= 0 ? Palette.greenBg : Palette.redBg))
+                            .lineLimit(1)
+                    }
+                } else {
+                    Spacer()
+                    legendDash("消耗 \(AppFormatters.int(burnRef))", color: Palette.redDeep)
+                    legendDash("计划 \(AppFormatters.int(planRef))", color: Palette.blue)
+                }
+            }
+            .frame(height: 26)
+
+            if !orderedDates.isEmpty {
+                Chart {
+                    if burnRef > 0 {
+                        RuleMark(y: .value("消耗", burnRef))
+                            .foregroundStyle(Palette.red.opacity(0.58))
+                            .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+                    }
+                    if planRef > 0 {
+                        RuleMark(y: .value("计划", planRef))
+                            .foregroundStyle(Palette.blue.opacity(0.58))
+                            .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
+                    }
+                    ForEach(days) { d in
+                        let isSelected = (selectedBarDate == nil || selectedBarDate == d.date)
+                        let val = max(d.intakeKcal, d.heatState == "missing" ? 180 : 0)
+                        BarMark(
+                            x: .value("日期", d.date),
+                            y: .value("热量", val),
+                            width: scope == "week" ? .fixed(22) : .automatic
+                        )
+                        .foregroundStyle(Palette.heatColor(for: d.heatState).opacity(isSelected ? 1.0 : 0.3))
+                        .cornerRadius(5)
+                    }
+                    // Draw RuleMark(x:) AFTER ForEach so Swift Charts never reorders the categorical X-axis
+                    if let s = scrubbed {
+                        RuleMark(x: .value("日期", s.date))
+                            .foregroundStyle(Palette.textSecondary.opacity(0.35))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    }
+                }
+                .chartXScale(domain: orderedDates)
+                .chartYAxis(.hidden)
+                .chartXAxis {
+                    if scope == "month" {
+                        let ticks = monthTickDates(days)
+                        AxisMarks(values: ticks) { value in
+                            AxisValueLabel {
+                                if let iso = value.as(String.self) {
+                                    Text(shortBarLabel(iso, scope: scope))
+                                        .font(.app(10))
+                                        .foregroundStyle(Palette.textTertiary)
+                                }
+                            }
+                        }
+                    } else {
+                        AxisMarks(values: orderedDates) { value in
+                            AxisValueLabel {
+                                if let iso = value.as(String.self) {
+                                    Text(shortBarLabel(iso, scope: scope))
+                                        .font(.app(10))
+                                        .foregroundStyle(Palette.textTertiary)
+                                }
+                            }
+                        }
+                    }
+                }
+                .chartOverlay { proxy in
+                    GeometryReader { geo in
+                        Rectangle()
+                            .fill(Color.clear)
+                            .contentShape(Rectangle())
+                            .highPriorityGesture(
+                                DragGesture(minimumDistance: 0)
+                                    .onChanged { value in
+                                        guard !orderedDates.isEmpty, let plotFrame = proxy.plotFrame else { return }
+                                        let x = value.location.x - geo[plotFrame].origin.x
+                                        guard x >= 0, x <= proxy.plotSize.width else { return }
+                                        let targetDate: String = {
+                                            if let hit = proxy.value(atX: x, as: String.self), orderedDates.contains(hit) {
+                                                return hit
+                                            }
+                                            let idx = min(orderedDates.count - 1, max(0, Int((x / proxy.plotSize.width) * CGFloat(orderedDates.count))))
+                                            return orderedDates[idx]
+                                        }()
+                                        if targetDate != selectedBarDate {
+                                            selectedBarDate = targetDate
+                                            Haptics.impact()
+                                        }
+                                    }
+                                    .onEnded { _ in
+                                        selectedBarDate = nil
+                                    }
+                            )
+                    }
+                }
+                .frame(height: 150)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 150)
+            }
+        }
+        .opacity(period == nil ? 0.65 : 1.0)
+        .whiteCard(padding: 16, radius: 20)
+    }
+
+    private var segmentedScope: some View {
+        HStack(spacing: 2) {
+            ForEach([("week", "周概览"), ("month", "月概览")], id: \.0) { code, label in
+                let act = (periodScope == code)
+                Button {
+                    guard !act else { return }
+                    selectedBarDate = nil
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        periodScope = code
+                    }
+                    onChangeScope()
+                } label: {
+                    Text(label)
+                        .font(.app(11, weight: act ? .semibold : .medium))
+                        .foregroundColor(act ? Palette.textPrimary : Palette.textSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            Capsule()
+                                .fill(act ? Color.white : Color.clear)
+                                .shadow(color: .black.opacity(act ? 0.08 : 0), radius: 3, x: 0, y: 1)
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(Capsule().fill(Color(hex: 0xEFEFF4)))
+    }
+
+    private var labelText: String {
+        if let p = period, let d1 = AppFormatters.parseISO(p.start), let d2 = AppFormatters.parseISO(p.end) {
+            if scope == "month" {
+                return AppFormatters.yearMonthCN.string(from: d1)
+            }
+            return "\(AppFormatters.monthDayShort.string(from: d1)) – \(AppFormatters.monthDayShort.string(from: d2))"
+        }
+        if scope == "month" {
+            return AppFormatters.yearMonthCN.string(from: refDate)
+        }
+        let cal = Calendar.current
+        let d = cal.startOfDay(for: refDate)
+        let wd = cal.component(.weekday, from: d)
+        let mon = cal.date(byAdding: .day, value: -((wd + 5) % 7), to: d) ?? d
+        let sun = cal.date(byAdding: .day, value: 6, to: mon) ?? mon
+        return "\(AppFormatters.monthDayShort.string(from: mon)) – \(AppFormatters.monthDayShort.string(from: sun))"
+    }
 
     private func legendDash(_ text: String, color: Color) -> some View {
         HStack(spacing: 4) {
@@ -512,11 +747,12 @@ struct TrendsView: View {
         }
     }
 
-    private func periodLabel(_ p: PeriodOverviewDTO) -> String {
-        guard let d1 = AppFormatters.parseISO(p.start), let d2 = AppFormatters.parseISO(p.end) else {
-            return "\(p.start) ~ \(p.end)"
+    private func monthTickDates(_ days: [DayItemDTO]) -> [String] {
+        guard !days.isEmpty else { return [] }
+        let wantedDays: Set<Int> = [1, 5, 10, 15, 20, 25, days.count]
+        return days.enumerated().compactMap { idx, item in
+            wantedDays.contains(idx + 1) ? item.date : nil
         }
-        return "\(AppFormatters.monthDayShort.string(from: d1)) – \(AppFormatters.monthDayShort.string(from: d2))"
     }
 
     private func shortBarLabel(_ iso: String, scope: String) -> String {

@@ -17,53 +17,56 @@ struct TrainingDetailView: View {
     }
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(spacing: 14) {
-                // Top bar: '<' back + centered title (NO trailing refresh button; pull-to-refresh reloads)
-                FloatingTopBar(
-                    title: "训练详情",
-                    leadingIcon: "chevron.left",
-                    leadingAction: { dismiss() }
-                )
+        ZStack(alignment: .top) {
+            Palette.canvas.ignoresSafeArea()
 
-                headerSummaryCard
-                sideBySideMetricsRow
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 14) {
+                    // Top bar: '<' back + centered title (NO trailing refresh button; pull-to-refresh reloads)
+                    FloatingTopBar(
+                        title: "训练详情",
+                        leadingIcon: "chevron.left",
+                        leadingAction: { dismiss() }
+                    )
 
-                HStack {
-                    Text("分析")
-                        .font(.app(20, weight: .bold))
-                        .foregroundColor(Palette.textPrimary)
-                    Spacer()
+                    headerSummaryCard
+                    sideBySideMetricsRow
+
+                    HStack {
+                        Text("分析")
+                            .font(.app(20, weight: .bold))
+                            .foregroundColor(Palette.textPrimary)
+                        Spacer()
+                    }
+                    .padding(.horizontal, 2)
+                    .padding(.top, 2)
+
+                    if let hr = detail?.hr, !hr.isEmpty {
+                        heartRateChartCard(hr: hr, step: detail?.hrStep ?? 15)
+                    }
+
+                    if let splits = detail?.kmSplits, !splits.isEmpty {
+                        kmSplitsCard(splits)
+                    }
+
+                    if isLoading && detail == nil {
+                        ProgressView("正在拉取手表明细…")
+                            .font(.app(12))
+                            .foregroundColor(Palette.textSecondary)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 32)
+                            .whiteCard()
+                    }
                 }
-                .padding(.horizontal, 2)
-                .padding(.top, 2)
-
-                if let hr = detail?.hr, !hr.isEmpty {
-                    heartRateChartCard(hr: hr, step: detail?.hrStep ?? 15)
-                }
-
-                if let splits = detail?.kmSplits, !splits.isEmpty {
-                    kmSplitsCard(splits)
-                }
-
-                if isLoading && detail == nil {
-                    ProgressView("正在拉取手表明细…")
-                        .font(.app(12))
-                        .foregroundColor(Palette.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 32)
-                        .whiteCard()
-                }
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 32)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 32)
+            .refreshable {
+                await store.loadWorkoutDetail(id: workout.id, force: true)
+            }
         }
-        .background(Palette.canvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .refreshable {
-            await store.loadWorkoutDetail(id: workout.id, force: true)
-        }
         .task {
             if store.workoutDetails[workout.id] == nil {
                 isLoading = true
@@ -96,7 +99,7 @@ struct TrainingDetailView: View {
                         .foregroundColor(Palette.textSecondary)
                 }
                 Spacer()
-                Text(workout.workoutType == 1 ? "力量" : "跑步")
+                Text(workoutTypeLabel)
                     .font(.app(11, weight: .semibold))
                     .foregroundColor(Palette.blue)
                     .padding(.horizontal, 10)
@@ -322,6 +325,19 @@ struct TrainingDetailView: View {
             Text(key).font(.app(10.5)).foregroundColor(Palette.textSecondary)
             Spacer()
             Text(value).font(.num(10.5, weight: .bold)).foregroundColor(valueColor)
+        }
+    }
+
+    private var workoutTypeLabel: String {
+        switch workout.workoutType {
+        case 0: return "跑步"
+        case 1: return "力量"
+        case 2: return "骑行"
+        case 3: return "游泳"
+        case 4: return "步行"
+        default:
+            let trimmed = workout.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? "训练" : trimmed
         }
     }
 

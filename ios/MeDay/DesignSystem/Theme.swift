@@ -1,4 +1,19 @@
 import SwiftUI
+import UIKit
+
+@MainActor
+enum Haptics {
+    private static let light = UIImpactFeedbackGenerator(style: .light)
+    private static let selection = UISelectionFeedbackGenerator()
+
+    static func impact() {
+        light.impactOccurred()
+    }
+
+    static func select() {
+        selection.selectionChanged()
+    }
+}
 
 enum Palette {
     // Crisp Light Canvas & Surfaces (matched 1:1 with finalized mockups)
@@ -12,6 +27,14 @@ enum Palette {
     static let textPrimary = Color(hex: 0x1C1C1E)
     static let textSecondary = Color(hex: 0x8E8E93)
     static let textTertiary = Color(hex: 0xAEAEB2)
+
+    static let tabBarBottomInset: CGFloat = 96
+    static var scrollBottomInset: CGFloat {
+        if #available(iOS 26.0, *) {
+            return 24
+        }
+        return tabBarBottomInset
+    }
 
     // Semantic 4-State + Accent Palette
     static let blue = Color(hex: 0x007AFF)
@@ -94,14 +117,12 @@ struct WhiteCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .padding(padding)
-            .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Palette.card)
-                    .shadow(color: .black.opacity(0.035), radius: 10, x: 0, y: 3)
-            )
+            .background(Palette.card)
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .shadow(color: Color.black.opacity(0.035), radius: 10, x: 0, y: 3)
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .stroke(Palette.cardBorder, lineWidth: 0.5)
+                    .stroke(Color.black.opacity(0.025), lineWidth: 0.5)
             )
     }
 }
@@ -109,5 +130,18 @@ struct WhiteCardModifier: ViewModifier {
 extension View {
     func whiteCard(padding: CGFloat = 16, radius: CGFloat = 20) -> some View {
         modifier(WhiteCardModifier(padding: padding, radius: radius))
+    }
+
+    /// Scheme B2 weakened 20%: crisp full-width card at rest, adjacent cards glide in
+    /// with blur(7.2pt -> 0), opacity(0.48 -> 1.0), and scale(0.936 -> 1.0).
+    func focusCarouselTransition() -> some View {
+        self.scrollTransition(.interactive, axis: .horizontal) { content, phase in
+            let d = min(1.0, abs(phase.value))
+            let focusT = pow(d, 0.85)
+            return content
+                .scaleEffect(1.0 - 0.064 * focusT)
+                .opacity(1.0 - 0.52 * focusT)
+                .blur(radius: focusT < 0.01 ? 0 : 7.2 * focusT)
+        }
     }
 }

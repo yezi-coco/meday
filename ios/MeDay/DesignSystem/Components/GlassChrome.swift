@@ -1,4 +1,32 @@
 import SwiftUI
+import UIKit
+
+/// Native iOS 26+ Liquid Glass surface helpers with iOS 17–25 `.ultraThinMaterial` fallback.
+extension View {
+    @ViewBuilder
+    func liquidGlassCircle(interactive: Bool = true) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(interactive ? .regular.interactive() : .regular, in: .circle)
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(Color.white.opacity(0.85), lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.09), radius: 8, x: 0, y: 3)
+        }
+    }
+
+    @ViewBuilder
+    func liquidGlassCapsule(interactive: Bool = true) -> some View {
+        if #available(iOS 26.0, *) {
+            self.glassEffect(interactive ? .regular.interactive() : .regular, in: .capsule)
+        } else {
+            self
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().stroke(Color.white.opacity(0.85), lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.09), radius: 8, x: 0, y: 3)
+        }
+    }
+}
 
 enum MainTab: Int, CaseIterable, Identifiable {
     case today = 0
@@ -37,13 +65,7 @@ struct GlassCircleButton: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundColor(Palette.textPrimary)
                 .frame(width: 40, height: 40)
-                .background(
-                    Circle()
-                        .fill(.ultraThinMaterial)
-                        .overlay(Circle().fill(Color.white.opacity(0.65)))
-                        .overlay(Circle().stroke(Color.white.opacity(0.95), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 3)
-                )
+                .liquidGlassCircle(interactive: true)
         }
         .buttonStyle(.plain)
     }
@@ -77,6 +99,7 @@ struct FloatingTopBar: View {
 struct FloatingTabBar: View {
     @Binding var selection: MainTab
     var onReselect: ((MainTab) -> Void)?
+    @Namespace private var tabNamespace
 
     var body: some View {
         HStack(spacing: 4) {
@@ -86,7 +109,8 @@ struct FloatingTabBar: View {
                     if isSelected {
                         onReselect?(tab)
                     } else {
-                        withAnimation(.spring(response: 0.28, dampingFraction: 0.85)) {
+                        Haptics.select()
+                        withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
                             selection = tab
                         }
                     }
@@ -94,31 +118,34 @@ struct FloatingTabBar: View {
                     VStack(spacing: 3) {
                         Image(systemName: tab.iconName(selected: isSelected))
                             .font(.system(size: 16, weight: isSelected ? .semibold : .medium))
+                            .scaleEffect(isSelected ? 1.05 : 1.0)
                         Text(tab.title)
                             .font(.app(10, weight: isSelected ? .semibold : .medium))
                     }
-                    .foregroundColor(isSelected ? Palette.blue : Palette.textPrimary.opacity(0.68))
+                    .foregroundColor(isSelected ? Palette.blue : Palette.textPrimary.opacity(0.75))
                     .frame(maxWidth: .infinity)
-                    .frame(height: 48)
+                    .frame(height: 50)
                     .background(
-                        Capsule(style: .continuous)
-                            .fill(isSelected ? Color.black.opacity(0.065) : Color.clear)
+                        ZStack {
+                            if isSelected {
+                                Capsule(style: .continuous)
+                                    .fill(Color.black.opacity(0.065))
+                                    .matchedGeometryEffect(id: "activeTabPill", in: tabNamespace)
+                            }
+                        }
                     )
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 5)
-        .frame(height: 58)
-        .background(
-            Capsule(style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay(Capsule(style: .continuous).fill(Color.white.opacity(0.55)))
-                .overlay(Capsule(style: .continuous).stroke(Color.white.opacity(0.95), lineWidth: 1))
-                .shadow(color: .black.opacity(0.11), radius: 18, x: 0, y: 8)
-        )
+        .padding(.horizontal, 6)
+        .padding(.vertical, 5)
+        .background(.ultraThinMaterial, in: Capsule())
+        .overlay(Capsule().stroke(Color.white.opacity(0.9), lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.12), radius: 18, x: 0, y: 8)
         .padding(.horizontal, 20)
-        .padding(.bottom, 6)
+        .padding(.bottom, 8)
     }
 }
 

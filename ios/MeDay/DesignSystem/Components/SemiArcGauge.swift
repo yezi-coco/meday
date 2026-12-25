@@ -101,6 +101,7 @@ struct SemiArcGauge: View {
                         .monospacedDigit()
                         .foregroundColor(Palette.textPrimary)
                         .tracking(-1.2)
+                        .contentTransition(.numericText())
                     Text("%")
                         .font(.num(20, weight: .medium))
                         .foregroundColor(Palette.textTertiary)
@@ -114,6 +115,7 @@ struct SemiArcGauge: View {
                         .font(.num(10.5, weight: .medium))
                         .monospacedDigit()
                         .foregroundColor(Color(hex: 0x6B7280))
+                        .contentTransition(.numericText())
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)

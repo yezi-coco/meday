@@ -25,7 +25,7 @@ enum APIFailure: LocalizedError {
     }
 }
 
-final class APIClient {
+actor APIClient {
     private let session: URLSession
     private let decoder: JSONDecoder
 
@@ -33,6 +33,8 @@ final class APIClient {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 20
         config.timeoutIntervalForResource = 45
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
         self.session = URLSession(configuration: config)
         self.decoder = JSONDecoder()
     }

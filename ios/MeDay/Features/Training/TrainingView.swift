@@ -1,61 +1,74 @@
 import Charts
 import SwiftUI
+import UIKit
+
+private struct WorkoutCategoryStat: Identifiable {
+    let key: String
+    let label: String
+    let color: Color
+    var count: Int
+    var totalKcal: Double
+    var id: String { key }
+}
 
 struct TrainingView: View {
     @EnvironmentObject var store: SyncStore
     @EnvironmentObject var appState: AppState
-    @State private var selectedWorkoutId: Int?
+    @State private var selectedCategoryKey: String?
 
     var body: some View {
         NavigationStack {
-            ScrollViewReader { proxy in
-                ScrollView(showsIndicators: false) {
-                    VStack(spacing: 14) {
-                        Color.clear.frame(height: 1).id("trainingTop")
+            ZStack(alignment: .top) {
+                Palette.canvas.ignoresSafeArea()
 
-                        // Minimal centered header (NO refresh button)
-                        FloatingTopBar(title: "训练")
+                ScrollViewReader { proxy in
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 14) {
+                            Color.clear.frame(height: 1).id("trainingTop")
 
-                        if let resp = store.workoutsResponse {
-                            weekSummaryCard(resp.weekSummary, lastSync: store.dashboard?.garmin.lastSyncAt)
+                            // Minimal centered header (NO refresh button)
+                            FloatingTopBar(title: "训练")
 
-                            if !resp.items.isEmpty {
-                                workoutBarChartCard(Array(resp.items.prefix(8).reversed()))
+                            if let resp = store.workoutsResponse {
+                                weekSummaryCard(resp.weekSummary, lastSync: store.dashboard?.garmin.lastSyncAt)
 
-                                HStack {
-                                    Text("最近训练")
-                                        .font(.app(20, weight: .bold))
-                                        .foregroundColor(Palette.textPrimary)
-                                    Spacer()
-                                }
-                                .padding(.horizontal, 2)
-                                .padding(.top, 4)
+                                if !resp.items.isEmpty {
+                                    workoutBarChartCard(resp.items)
 
-                                ForEach(resp.items) { workout in
-                                    NavigationLink {
-                                        TrainingDetailView(workout: workout)
-                                    } label: {
-                                        workoutCard(workout)
+                                    HStack {
+                                        Text("最近训练")
+                                            .font(.app(20, weight: .bold))
+                                            .foregroundColor(Palette.textPrimary)
+                                        Spacer()
                                     }
-                                    .buttonStyle(.plain)
+                                    .padding(.horizontal, 2)
+                                    .padding(.top, 4)
+
+                                    ForEach(resp.items) { workout in
+                                        NavigationLink {
+                                            TrainingDetailView(workout: workout)
+                                        } label: {
+                                            workoutCard(workout)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                } else {
+                                    emptyCard("暂无训练记录，完成 Garmin 同步后展示")
                                 }
                             } else {
-                                emptyCard("暂无训练记录，完成 Garmin 同步后展示")
+                                emptyCard(store.isConfigured ? "加载中，下拉可刷新" : "请先在「设置」中连接后端")
                             }
-                        } else {
-                            emptyCard(store.isConfigured ? "加载中，下拉可刷新" : "请先在「设置」中连接后端")
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
+                        .padding(.bottom, Palette.scrollBottomInset)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .padding(.bottom, 102)
-                }
-                .background(Palette.canvas.ignoresSafeArea())
-                .refreshable {
-                    await store.refreshWorkouts()
-                }
-                .onChange(of: appState.scrollToTopToken[.training] ?? 0) { _, _ in
-                    withAnimation { proxy.scrollTo("trainingTop", anchor: .top) }
+                    .refreshable {
+                        await store.refreshWorkouts()
+                    }
+                    .onChange(of: appState.scrollToTopToken[.training] ?? 0) { _, _ in
+                        withAnimation { proxy.scrollTo("trainingTop", anchor: .top) }
+                    }
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -109,45 +122,112 @@ struct TrainingView: View {
         .whiteCard(padding: 16, radius: 20)
     }
 
-    private func workoutBarChartCard(_ recent: [WorkoutDTO]) -> some View {
-        let highlighted = recent.first(where: { $0.id == selectedWorkoutId }) ?? recent.max(by: { $0.kcal < $1.kcal })
+    private func categoryStats(from items: [WorkoutDTO]) -> [WorkoutCategoryStat] {
+        var map: [String: WorkoutCategoryStat] = [:]
+        for w in items {
+            let info = categoryInfo(for: w)
+            if var existing = map[info.key] {
+                existing.count += 1
+                existing.totalKcal += w.kcal
+                map[info.key] = existing
+            } else {
+                map[info.key] = WorkoutCategoryStat(
+                    key: info.key,
+                    label: info.label,
+                    color: info.color,
+                    count: 1,
+                    totalKcal: w.kcal
+                )
+            }
+        }
+        return map.values.sorted { $0.totalKcal > $1.totalKcal }
+    }
+
+    private func categoryInfo(for w: WorkoutDTO) -> (key: String, label: String, color: Color) {
+        switch w.workoutType {
+        case 0: return ("run", "跑步", Palette.teal)
+        case 1: return ("strength", "力量训练", Palette.indigo)
+        case 2: return ("cycle", "骑行", Palette.sky)
+        case 3: return ("swim", "游泳", Palette.cyan)
+        case 4: return ("walk", "步行", Palette.green)
+        default:
+            let trimmed = w.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                return ("custom:\(trimmed)", trimmed, Palette.orange)
+            }
+            return ("other", "其他", Palette.orange)
+        }
+    }
+
+    private func workoutBarChartCard(_ items: [WorkoutDTO]) -> some View {
+        let stats = categoryStats(from: items)
+        let highlighted = stats.first(where: { $0.key == selectedCategoryKey }) ?? stats.first
 
         return VStack(spacing: 10) {
             HStack {
                 AccentBarHeading(title: "各类训练消耗", color: Palette.blue)
                 Spacer()
                 if let h = highlighted {
-                    Text("\(h.title) · \(AppFormatters.int(h.kcal)) kcal")
+                    Text("\(h.label) · \(h.count)次 · \(AppFormatters.int(h.totalKcal)) kcal")
                         .font(.app(10.5, weight: .semibold))
-                        .foregroundColor(Palette.blue)
+                        .foregroundColor(h.color)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(Capsule().fill(Palette.blueBg))
+                        .background(Capsule().fill(h.color.opacity(0.14)))
                         .lineLimit(1)
                 }
             }
 
-            Chart(recent) { w in
-                let isAct = (w.id == highlighted?.id)
+            let categoryLabels = stats.map(\.label)
+            Chart(stats) { cat in
+                let isAct = (cat.key == highlighted?.key)
                 BarMark(
-                    x: .value("日期", shortDate(w.startedAt)),
-                    y: .value("消耗", w.kcal),
-                    width: .fixed(22)
+                    x: .value("种类", cat.label),
+                    y: .value("消耗", cat.totalKcal),
+                    width: .fixed(32)
                 )
-                .foregroundStyle(isAct ? Palette.blue : Palette.blue.opacity(0.32))
-                .cornerRadius(5)
+                .foregroundStyle(isAct ? cat.color : cat.color.opacity(0.32))
+                .cornerRadius(6)
                 .annotation(position: .top) {
-                    Text(AppFormatters.int(w.kcal))
-                        .font(.num(9, weight: .semibold))
-                        .foregroundColor(isAct ? Palette.blue : Palette.textTertiary)
+                    Text(AppFormatters.int(cat.totalKcal))
+                        .font(.num(9.5, weight: .semibold))
+                        .foregroundColor(isAct ? cat.color : Palette.textTertiary)
                 }
             }
+            .chartXScale(domain: categoryLabels)
             .chartYAxis(.hidden)
             .chartXAxis {
                 AxisMarks { _ in
                     AxisValueLabel()
-                        .font(.num(9.2))
-                        .foregroundStyle(Palette.textTertiary)
+                        .font(.app(10.5, weight: .medium))
+                        .foregroundStyle(Palette.textSecondary)
+                }
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geo in
+                    Rectangle()
+                        .fill(Color.clear)
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 0)
+                                .onChanged { value in
+                                    guard !stats.isEmpty, let plotFrame = proxy.plotFrame else { return }
+                                    let x = value.location.x - geo[plotFrame].origin.x
+                                    guard x >= 0, x <= proxy.plotSize.width else { return }
+                                    let key: String = {
+                                        if let lbl = proxy.value(atX: x, as: String.self),
+                                           let hit = stats.first(where: { $0.label == lbl }) {
+                                            return hit.key
+                                        }
+                                        let idx = min(stats.count - 1, max(0, Int((x / proxy.plotSize.width) * CGFloat(stats.count))))
+                                        return stats[idx].key
+                                    }()
+                                    if key != selectedCategoryKey {
+                                        selectedCategoryKey = key
+                                        Haptics.impact()
+                                    }
+                                }
+                        )
                 }
             }
             .frame(height: 150)
@@ -157,17 +237,17 @@ struct TrainingView: View {
 
     private func workoutCard(_ w: WorkoutDTO) -> some View {
         let meta = workoutStyle(w)
-        // Adaptive metrics: non-distance workouts (e.g. strength) show duration/avgHR/load/kcal (NO dead '—'!)
+        // Adaptive metrics: distance workouts show avgHR instead of pace; non-distance show duration/avgHR/load/kcal
         let cells: [MetricCellItem] = w.distanceKm > 0.05
             ? [
                 MetricCellItem(iconName: "point.topleft.down.curvedto.point.bottomright.up", iconColor: Palette.blue, value: String(format: "%.2f km", w.distanceKm), label: "距离"),
                 MetricCellItem(iconName: "clock.fill", iconColor: Palette.teal, value: AppFormatters.formatDuration(w.durationSeconds), label: "时长"),
-                MetricCellItem(iconName: "speedometer", iconColor: Palette.indigo, value: AppFormatters.formatPace(w.avgPaceSecKm), label: "配速"),
+                MetricCellItem(iconName: "heart.fill", iconColor: Palette.red, value: w.avgHr > 0 ? "\(w.avgHr) bpm" : "—", label: "平均心率"),
                 MetricCellItem(iconName: "flame.fill", iconColor: Palette.amber, value: "\(AppFormatters.int(w.kcal)) kcal", label: "消耗"),
             ]
             : [
                 MetricCellItem(iconName: "clock.fill", iconColor: Palette.teal, value: AppFormatters.formatDuration(w.durationSeconds), label: "时长"),
-                MetricCellItem(iconName: "heart.fill", iconColor: Palette.red, value: w.avgHr > 0 ? "\(w.avgHr) bpm" : "—", label: "均心率"),
+                MetricCellItem(iconName: "heart.fill", iconColor: Palette.red, value: w.avgHr > 0 ? "\(w.avgHr) bpm" : "—", label: "平均心率"),
                 MetricCellItem(iconName: "bolt.fill", iconColor: Palette.indigo, value: w.trainingLoad > 0 ? AppFormatters.int(w.trainingLoad) : "—", label: "负荷"),
                 MetricCellItem(iconName: "flame.fill", iconColor: Palette.amber, value: "\(AppFormatters.int(w.kcal)) kcal", label: "消耗"),
             ]
