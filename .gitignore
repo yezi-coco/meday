@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Secrets & Runtime Data
+backend/.env
+.env
+backend/garmin_tokens/
+garmin_tokens/
+backend/backups/
+backups/
+*.dump
+*.sql.gz
+meday_legacy.json
+*.db
+*.sqlite*
+
+# macOS / Xcode
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# IDE / Editors
+.vscode/
+.idea/

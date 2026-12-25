@@ -1,0 +1,1 @@
+"""MeDay backend package."""

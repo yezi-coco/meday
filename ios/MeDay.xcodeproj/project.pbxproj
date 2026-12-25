@@ -1,0 +1,381 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2C7B61BA48D89181A3450CC7 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6110BB956AD3E6E901F0FD4 /* AppState.swift */; };
+		C9426AF77527136684E32AEC /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D515E8E286AB6F98F662D32 /* MainTabView.swift */; };
+		EFC89ABD2FE0A5A716F8D131 /* MeDayApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21DAD5B24B7EB3947E96187 /* MeDayApp.swift */; };
+		4D60602DF33BDBF698C06A22 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 514E51380E2D653FC414A673 /* APIClient.swift */; };
+		26E4C75414FB7B02A536DFFA /* AuthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D9AD4CB2DC5F3F71987DDB2 /* AuthStore.swift */; };
+		D3E580BFB0051C28C6E380F4 /* DTOs.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEEA028904021C65BB2D7E9C /* DTOs.swift */; };
+		E51F76D08319A8D97893C26F /* SnapshotCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46E7748C915C8F0CFBC06300 /* SnapshotCache.swift */; };
+		5E98106AE32A6CAFC72B9B07 /* SyncStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4DD3D1592AE783D510F1C9 /* SyncStore.swift */; };
+		28E9DAB75964C693B2DBFFF6 /* AppFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20242B4EE8474B02E223AC20 /* AppFont.swift */; };
+		478AC47431FB745FF53C485C /* BmiPinBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A60BB8DE8C27443EA0A0E511 /* BmiPinBar.swift */; };
+		401A46C66486E0E54D6A72F4 /* GlassChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3751E36CA971C966B7225123 /* GlassChrome.swift */; };
+		98EBBF15347DE7965A673CD8 /* MacroRatioBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F69ED61B734156483CF590B /* MacroRatioBar.swift */; };
+		517EA860A61421A0F66EC450 /* MacroSegmentRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABB33F1A904CBBB5E3F188A1 /* MacroSegmentRing.swift */; };
+		360A916841D99169F3CB9C13 /* MetricGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97ED6CD6EC48CBF188EAA4D0 /* MetricGrid.swift */; };
+		B57BB4F8A41734E8F425EB5F /* SemiArcGauge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C4D19EDF9FF9B483AD2A6A1 /* SemiArcGauge.swift */; };
+		0470DEF896A98FF58FA83EEE /* Formatters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 974889276D1F4DA9174CFBA8 /* Formatters.swift */; };
+		DB3D025A865AD4824415A1D2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44998F5241EC8BC1A3F1BB17 /* Theme.swift */; };
+		90C2748428C98E42B5B9DF1F /* ConnectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD7E354CDA795AEDEA7782A5 /* ConnectionSheet.swift */; };
+		8AECDC306F15D32F9BDE8598 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C465C5E0019DA95EC07B89 /* SettingsView.swift */; };
+		A47843A4FC8A195512909146 /* MealCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87F90ABC88A01205C56339F5 /* MealCardView.swift */; };
+		63DC7C215B83F10FFCDE18E6 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E357BA8E08E5D248B0E0D2FE /* TodayView.swift */; };
+		A4DAA53292DA13DF4D22E17D /* TrainingDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C788CA3DB6CD69EC613032BD /* TrainingDetailView.swift */; };
+		C29B179F46C1BA699C9E027F /* TrainingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1029E73D74E46066DDF3A775 /* TrainingView.swift */; };
+		0EF021187512E3ABB6D0B2F6 /* DayDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 047D6C6C218B0B9D827A672F /* DayDetailSheet.swift */; };
+		FA498B646E49BD06B9AE6FB3 /* TrendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EB03959C27E104D0FCFCC01 /* TrendsView.swift */; };
+		A98FB07C7649A17839209FD5 /* Allo-Black.otf in Resources */ = {isa = PBXBuildFile; fileRef = 7357E391CD5E3BE980B590A4 /* Allo-Black.otf */; };
+		7DCD676D1DD8E65968CFB63E /* Allo-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 2662BB7599B5E71B750F61F9 /* Allo-Bold.otf */; };
+		1B3D5F3DD7BACE3208E64023 /* Allo-ExtraBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = 2E8EA690B060869B32C3E3D7 /* Allo-ExtraBold.otf */; };
+		42749B26A0C56D2F8F3AB045 /* Allo-ExtraLight.otf in Resources */ = {isa = PBXBuildFile; fileRef = A261A43518EBFD9B79C0CB52 /* Allo-ExtraLight.otf */; };
+		E4BBC3B7F81448F40B6A9DFB /* Allo-Light.otf in Resources */ = {isa = PBXBuildFile; fileRef = 9780DA55FE159F399487C3A0 /* Allo-Light.otf */; };
+		E4E37CA53D29683969B1E44D /* Allo-Medium.otf in Resources */ = {isa = PBXBuildFile; fileRef = 54131BC938EEC841D5E93B27 /* Allo-Medium.otf */; };
+		B06BA11F50DB777C93D1F1CD /* Allo-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = 2608E1BE6AEF564F71147E2F /* Allo-Regular.otf */; };
+		0C070CE007CFE9909C0613F1 /* Allo-SemiBold.otf in Resources */ = {isa = PBXBuildFile; fileRef = E75C1640BD9A5F6EE90A98D1 /* Allo-SemiBold.otf */; };
+		8F688ADF76BD911BE0AEE8F3 /* Allo-Thin.otf in Resources */ = {isa = PBXBuildFile; fileRef = 58F7BD56BD3718E494D54C1C /* Allo-Thin.otf */; };
+		D0940ECE629E9521FCF7FF52 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 921B3DCAF9B065F0C81F8492 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		C6110BB956AD3E6E901F0FD4 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/App/AppState.swift"; sourceTree = "<group>"; };
+		4D515E8E286AB6F98F662D32 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/App/MainTabView.swift"; sourceTree = "<group>"; };
+		C21DAD5B24B7EB3947E96187 /* MeDayApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/App/MeDayApp.swift"; sourceTree = "<group>"; };
+		514E51380E2D653FC414A673 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Core/APIClient.swift"; sourceTree = "<group>"; };
+		6D9AD4CB2DC5F3F71987DDB2 /* AuthStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Core/AuthStore.swift"; sourceTree = "<group>"; };
+		FEEA028904021C65BB2D7E9C /* DTOs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Core/DTOs.swift"; sourceTree = "<group>"; };
+		46E7748C915C8F0CFBC06300 /* SnapshotCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Core/SnapshotCache.swift"; sourceTree = "<group>"; };
+		1D4DD3D1592AE783D510F1C9 /* SyncStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Core/SyncStore.swift"; sourceTree = "<group>"; };
+		20242B4EE8474B02E223AC20 /* AppFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/AppFont.swift"; sourceTree = "<group>"; };
+		A60BB8DE8C27443EA0A0E511 /* BmiPinBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/Components/BmiPinBar.swift"; sourceTree = "<group>"; };
+		3751E36CA971C966B7225123 /* GlassChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/Components/GlassChrome.swift"; sourceTree = "<group>"; };
+		4F69ED61B734156483CF590B /* MacroRatioBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/Components/MacroRatioBar.swift"; sourceTree = "<group>"; };
+		ABB33F1A904CBBB5E3F188A1 /* MacroSegmentRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/Components/MacroSegmentRing.swift"; sourceTree = "<group>"; };
+		97ED6CD6EC48CBF188EAA4D0 /* MetricGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/Components/MetricGrid.swift"; sourceTree = "<group>"; };
+		1C4D19EDF9FF9B483AD2A6A1 /* SemiArcGauge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/Components/SemiArcGauge.swift"; sourceTree = "<group>"; };
+		974889276D1F4DA9174CFBA8 /* Formatters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/Formatters.swift"; sourceTree = "<group>"; };
+		44998F5241EC8BC1A3F1BB17 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/DesignSystem/Theme.swift"; sourceTree = "<group>"; };
+		AD7E354CDA795AEDEA7782A5 /* ConnectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Features/Onboarding/ConnectionSheet.swift"; sourceTree = "<group>"; };
+		92C465C5E0019DA95EC07B89 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Features/Settings/SettingsView.swift"; sourceTree = "<group>"; };
+		87F90ABC88A01205C56339F5 /* MealCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Features/Today/MealCardView.swift"; sourceTree = "<group>"; };
+		E357BA8E08E5D248B0E0D2FE /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Features/Today/TodayView.swift"; sourceTree = "<group>"; };
+		C788CA3DB6CD69EC613032BD /* TrainingDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Features/Training/TrainingDetailView.swift"; sourceTree = "<group>"; };
+		1029E73D74E46066DDF3A775 /* TrainingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Features/Training/TrainingView.swift"; sourceTree = "<group>"; };
+		047D6C6C218B0B9D827A672F /* DayDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Features/Trends/DayDetailSheet.swift"; sourceTree = "<group>"; };
+		7EB03959C27E104D0FCFCC01 /* TrendsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MeDay/Features/Trends/TrendsView.swift"; sourceTree = "<group>"; };
+		7357E391CD5E3BE980B590A4 /* Allo-Black.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-Black.otf"; sourceTree = "<group>"; };
+		2662BB7599B5E71B750F61F9 /* Allo-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-Bold.otf"; sourceTree = "<group>"; };
+		2E8EA690B060869B32C3E3D7 /* Allo-ExtraBold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-ExtraBold.otf"; sourceTree = "<group>"; };
+		A261A43518EBFD9B79C0CB52 /* Allo-ExtraLight.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-ExtraLight.otf"; sourceTree = "<group>"; };
+		9780DA55FE159F399487C3A0 /* Allo-Light.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-Light.otf"; sourceTree = "<group>"; };
+		54131BC938EEC841D5E93B27 /* Allo-Medium.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-Medium.otf"; sourceTree = "<group>"; };
+		2608E1BE6AEF564F71147E2F /* Allo-Regular.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-Regular.otf"; sourceTree = "<group>"; };
+		E75C1640BD9A5F6EE90A98D1 /* Allo-SemiBold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-SemiBold.otf"; sourceTree = "<group>"; };
+		58F7BD56BD3718E494D54C1C /* Allo-Thin.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "MeDay/Resources/Fonts/Allo-Thin.otf"; sourceTree = "<group>"; };
+		921B3DCAF9B065F0C81F8492 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "MeDay/Resources/Assets.xcassets"; sourceTree = "<group>"; };
+		86EB403BD00EE6C251179A85 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "MeDay/Info.plist"; sourceTree = "<group>"; };
+		2005F0CA21A9D3FE9DA953C0 /* MeDay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MeDay.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D971429B013C07C3A45382D3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		E07C82FAF434D78AED08A378 = {
+			isa = PBXGroup;
+			children = (
+				15B88D77DBDAB6974FA1DB17 /* Sources */,
+				11E76F3C97056ED45E04AC64 /* Resources */,
+				2577747A74D084562994065D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		15B88D77DBDAB6974FA1DB17 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				C6110BB956AD3E6E901F0FD4 /* AppState.swift */,
+				4D515E8E286AB6F98F662D32 /* MainTabView.swift */,
+				C21DAD5B24B7EB3947E96187 /* MeDayApp.swift */,
+				514E51380E2D653FC414A673 /* APIClient.swift */,
+				6D9AD4CB2DC5F3F71987DDB2 /* AuthStore.swift */,
+				FEEA028904021C65BB2D7E9C /* DTOs.swift */,
+				46E7748C915C8F0CFBC06300 /* SnapshotCache.swift */,
+				1D4DD3D1592AE783D510F1C9 /* SyncStore.swift */,
+				20242B4EE8474B02E223AC20 /* AppFont.swift */,
+				A60BB8DE8C27443EA0A0E511 /* BmiPinBar.swift */,
+				3751E36CA971C966B7225123 /* GlassChrome.swift */,
+				4F69ED61B734156483CF590B /* MacroRatioBar.swift */,
+				ABB33F1A904CBBB5E3F188A1 /* MacroSegmentRing.swift */,
+				97ED6CD6EC48CBF188EAA4D0 /* MetricGrid.swift */,
+				1C4D19EDF9FF9B483AD2A6A1 /* SemiArcGauge.swift */,
+				974889276D1F4DA9174CFBA8 /* Formatters.swift */,
+				44998F5241EC8BC1A3F1BB17 /* Theme.swift */,
+				AD7E354CDA795AEDEA7782A5 /* ConnectionSheet.swift */,
+				92C465C5E0019DA95EC07B89 /* SettingsView.swift */,
+				87F90ABC88A01205C56339F5 /* MealCardView.swift */,
+				E357BA8E08E5D248B0E0D2FE /* TodayView.swift */,
+				C788CA3DB6CD69EC613032BD /* TrainingDetailView.swift */,
+				1029E73D74E46066DDF3A775 /* TrainingView.swift */,
+				047D6C6C218B0B9D827A672F /* DayDetailSheet.swift */,
+				7EB03959C27E104D0FCFCC01 /* TrendsView.swift */,
+			);
+			name = Sources;
+			sourceTree = "<group>";
+		};
+		11E76F3C97056ED45E04AC64 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				921B3DCAF9B065F0C81F8492 /* Assets.xcassets */,
+				86EB403BD00EE6C251179A85 /* Info.plist */,
+				7357E391CD5E3BE980B590A4 /* Allo-Black.otf */,
+				2662BB7599B5E71B750F61F9 /* Allo-Bold.otf */,
+				2E8EA690B060869B32C3E3D7 /* Allo-ExtraBold.otf */,
+				A261A43518EBFD9B79C0CB52 /* Allo-ExtraLight.otf */,
+				9780DA55FE159F399487C3A0 /* Allo-Light.otf */,
+				54131BC938EEC841D5E93B27 /* Allo-Medium.otf */,
+				2608E1BE6AEF564F71147E2F /* Allo-Regular.otf */,
+				E75C1640BD9A5F6EE90A98D1 /* Allo-SemiBold.otf */,
+				58F7BD56BD3718E494D54C1C /* Allo-Thin.otf */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		2577747A74D084562994065D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2005F0CA21A9D3FE9DA953C0 /* MeDay.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		56296757A32276E8D316AA71 /* MeDay */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1B09D14BAAA85D8D68689C9F /* Build configuration list for PBXNativeTarget "MeDay" */;
+			buildPhases = (
+				580723656AF53FDB3E5D7F14 /* Sources */,
+				D971429B013C07C3A45382D3 /* Frameworks */,
+				11785A3984671A108F521989 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MeDay;
+			productName = MeDay;
+			productReference = 2005F0CA21A9D3FE9DA953C0 /* MeDay.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		FA777B3BE3DE3B073E60AAD8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = B61B5BC1AE721F37412C6A70 /* Build configuration list for PBXProject "MeDay" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				zh_CN,
+				Base,
+			);
+			mainGroup = E07C82FAF434D78AED08A378;
+			productRefGroup = 2577747A74D084562994065D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				56296757A32276E8D316AA71 /* MeDay */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		11785A3984671A108F521989 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A98FB07C7649A17839209FD5 /* Allo-Black.otf in Resources */,
+				7DCD676D1DD8E65968CFB63E /* Allo-Bold.otf in Resources */,
+				1B3D5F3DD7BACE3208E64023 /* Allo-ExtraBold.otf in Resources */,
+				42749B26A0C56D2F8F3AB045 /* Allo-ExtraLight.otf in Resources */,
+				E4BBC3B7F81448F40B6A9DFB /* Allo-Light.otf in Resources */,
+				E4E37CA53D29683969B1E44D /* Allo-Medium.otf in Resources */,
+				B06BA11F50DB777C93D1F1CD /* Allo-Regular.otf in Resources */,
+				0C070CE007CFE9909C0613F1 /* Allo-SemiBold.otf in Resources */,
+				8F688ADF76BD911BE0AEE8F3 /* Allo-Thin.otf in Resources */,
+				D0940ECE629E9521FCF7FF52 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		580723656AF53FDB3E5D7F14 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2C7B61BA48D89181A3450CC7 /* AppState.swift in Sources */,
+				C9426AF77527136684E32AEC /* MainTabView.swift in Sources */,
+				EFC89ABD2FE0A5A716F8D131 /* MeDayApp.swift in Sources */,
+				4D60602DF33BDBF698C06A22 /* APIClient.swift in Sources */,
+				26E4C75414FB7B02A536DFFA /* AuthStore.swift in Sources */,
+				D3E580BFB0051C28C6E380F4 /* DTOs.swift in Sources */,
+				E51F76D08319A8D97893C26F /* SnapshotCache.swift in Sources */,
+				5E98106AE32A6CAFC72B9B07 /* SyncStore.swift in Sources */,
+				28E9DAB75964C693B2DBFFF6 /* AppFont.swift in Sources */,
+				478AC47431FB745FF53C485C /* BmiPinBar.swift in Sources */,
+				401A46C66486E0E54D6A72F4 /* GlassChrome.swift in Sources */,
+				98EBBF15347DE7965A673CD8 /* MacroRatioBar.swift in Sources */,
+				517EA860A61421A0F66EC450 /* MacroSegmentRing.swift in Sources */,
+				360A916841D99169F3CB9C13 /* MetricGrid.swift in Sources */,
+				B57BB4F8A41734E8F425EB5F /* SemiArcGauge.swift in Sources */,
+				0470DEF896A98FF58FA83EEE /* Formatters.swift in Sources */,
+				DB3D025A865AD4824415A1D2 /* Theme.swift in Sources */,
+				90C2748428C98E42B5B9DF1F /* ConnectionSheet.swift in Sources */,
+				8AECDC306F15D32F9BDE8598 /* SettingsView.swift in Sources */,
+				A47843A4FC8A195512909146 /* MealCardView.swift in Sources */,
+				63DC7C215B83F10FFCDE18E6 /* TodayView.swift in Sources */,
+				A4DAA53292DA13DF4D22E17D /* TrainingDetailView.swift in Sources */,
+				C29B179F46C1BA699C9E027F /* TrainingView.swift in Sources */,
+				0EF021187512E3ABB6D0B2F6 /* DayDetailSheet.swift in Sources */,
+				FA498B646E49BD06B9AE6FB3 /* TrendsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		24AE0BD02E19C7802A366A98 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E70E588547BB3D572AD72520 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		08750361BA07BE817A9A34A5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MeDay/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yezi.meday;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		48D0B4DF9FA3B09291AB425C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MeDay/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yezi.meday;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B61B5BC1AE721F37412C6A70 /* Build configuration list for PBXProject "MeDay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				24AE0BD02E19C7802A366A98 /* Debug */,
+				E70E588547BB3D572AD72520 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1B09D14BAAA85D8D68689C9F /* Build configuration list for PBXNativeTarget "MeDay" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				08750361BA07BE817A9A34A5 /* Debug */,
+				48D0B4DF9FA3B09291AB425C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = FA777B3BE3DE3B073E60AAD8 /* Project object */;
+}
