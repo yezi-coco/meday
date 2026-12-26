@@ -393,6 +393,8 @@ private struct PeriodOverviewCarouselView: View {
 
     private let periodOffsets: [Int] = Array(-12...0)
     @State private var scrolledOffset: Int? = 0
+    @State private var lastCommittedOffset: Int = 0
+    @State private var settleTask: Task<Void, Never>?
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -412,11 +414,19 @@ private struct PeriodOverviewCarouselView: View {
                         periodScope: $store.periodScope,
                         onReturnCurrent: {
                             Haptics.impact()
+                            settleTask?.cancel()
+                            lastCommittedOffset = 0
+                            let today = Calendar.current.startOfDay(for: Date())
+                            store.periodRefDate = today
+                            store.scheduleRefreshPeriod()
+                            store.prefetchAdjacentPeriods(scope: store.periodScope, around: today)
                             withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
                                 scrolledOffset = 0
                             }
                         },
                         onChangeScope: {
+                            settleTask?.cancel()
+                            lastCommittedOffset = 0
                             let today = Calendar.current.startOfDay(for: Date())
                             store.periodRefDate = today
                             scrolledOffset = 0
@@ -432,24 +442,40 @@ private struct PeriodOverviewCarouselView: View {
             .scrollTargetLayout()
         }
         .contentMargins(.horizontal, 16, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         .scrollPosition(id: $scrolledOffset)
         .scrollClipDisabled()
+        .onHorizontalScrollIdle {
+            commitScrolledOffset()
+        }
         .onAppear {
             let initial = offsetForDate(store.periodRefDate, scope: store.periodScope)
             scrolledOffset = initial
+            lastCommittedOffset = initial
             store.prefetchAdjacentPeriods(scope: store.periodScope, around: store.periodRefDate)
         }
-        .onChange(of: scrolledOffset) { _, newOff in
-            guard let newOff else { return }
-            let curOff = offsetForDate(store.periodRefDate, scope: store.periodScope)
-            guard newOff != curOff else { return }
-            let ref = dateForOffset(newOff, scope: store.periodScope)
-            Haptics.impact()
-            store.periodRefDate = ref
-            store.scheduleRefreshPeriod()
-            store.prefetchAdjacentPeriods(scope: store.periodScope, around: ref)
+        .onChange(of: scrolledOffset) { _, _ in
+            // Fallback settle timer for iOS 17; on iOS 18+ onHorizontalScrollIdle commits cleanly.
+            if #unavailable(iOS 18.0) {
+                settleTask?.cancel()
+                settleTask = Task {
+                    try? await Task.sleep(nanoseconds: 180_000_000)
+                    guard !Task.isCancelled else { return }
+                    commitScrolledOffset()
+                }
+            }
         }
+    }
+
+    private func commitScrolledOffset() {
+        guard let targetOff = scrolledOffset else { return }
+        guard targetOff != lastCommittedOffset else { return }
+        lastCommittedOffset = targetOff
+        let ref = dateForOffset(targetOff, scope: store.periodScope)
+        Haptics.impact()
+        store.periodRefDate = ref
+        store.scheduleRefreshPeriod()
+        store.prefetchAdjacentPeriods(scope: store.periodScope, around: ref)
     }
 
     private func dateForOffset(_ off: Int, scope: String) -> Date {
@@ -499,14 +525,8 @@ private struct PeriodOverviewCardView: View {
     let onReturnCurrent: () -> Void
     let onChangeScope: () -> Void
 
-    @State private var selectedBarDate: String?
-
     var body: some View {
-        let burnRef = (period?.avgBurnKcal ?? 0) > 0 ? (period?.avgBurnKcal ?? 0) : calibratedAvgBurn7d
-        let planRef = targetKcal
         let days = period?.days ?? []
-        let scrubbed = days.first { $0.date == selectedBarDate }
-        let orderedDates = days.map(\.date)
 
         VStack(spacing: 13) {
             HStack(spacing: 8) {
@@ -563,125 +583,15 @@ private struct PeriodOverviewCardView: View {
                 ),
             ])
 
-            HStack(spacing: 10) {
-                if let s = scrubbed {
-                    HStack(spacing: 6) {
-                        Text(String(s.date.suffix(5)))
-                            .font(.num(11, weight: .bold))
-                            .foregroundColor(Palette.textPrimary)
-                        Text("摄入 \(AppFormatters.int(s.intakeKcal)) / 消耗 \(AppFormatters.int(s.burnRefKcal))")
-                            .font(.num(10.5))
-                            .foregroundColor(Palette.textSecondary)
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 4)
-                    if let net = s.netKcal {
-                        Text("盈亏 \(AppFormatters.signedInt(net))")
-                            .font(.num(10, weight: .semibold))
-                            .foregroundColor(net <= 0 ? Palette.greenDeep : Palette.redDeep)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2.5)
-                            .background(Capsule().fill(net <= 0 ? Palette.greenBg : Palette.redBg))
-                            .lineLimit(1)
-                    }
-                } else {
-                    Spacer()
-                    legendDash("消耗 \(AppFormatters.int(burnRef))", color: Palette.redDeep)
-                    legendDash("计划 \(AppFormatters.int(planRef))", color: Palette.blue)
-                }
-            }
-            .frame(height: 26)
-
-            if !orderedDates.isEmpty {
-                Chart {
-                    if burnRef > 0 {
-                        RuleMark(y: .value("消耗", burnRef))
-                            .foregroundStyle(Palette.red.opacity(0.58))
-                            .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
-                    }
-                    if planRef > 0 {
-                        RuleMark(y: .value("计划", planRef))
-                            .foregroundStyle(Palette.blue.opacity(0.58))
-                            .lineStyle(StrokeStyle(lineWidth: 1.2, dash: [4, 3]))
-                    }
-                    ForEach(days) { d in
-                        let isSelected = (selectedBarDate == nil || selectedBarDate == d.date)
-                        let val = max(d.intakeKcal, d.heatState == "missing" ? 180 : 0)
-                        BarMark(
-                            x: .value("日期", d.date),
-                            y: .value("热量", val),
-                            width: scope == "week" ? .fixed(22) : .automatic
-                        )
-                        .foregroundStyle(Palette.heatColor(for: d.heatState).opacity(isSelected ? 1.0 : 0.3))
-                        .cornerRadius(5)
-                    }
-                    // Draw RuleMark(x:) AFTER ForEach so Swift Charts never reorders the categorical X-axis
-                    if let s = scrubbed {
-                        RuleMark(x: .value("日期", s.date))
-                            .foregroundStyle(Palette.textSecondary.opacity(0.35))
-                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    }
-                }
-                .chartXScale(domain: orderedDates)
-                .chartYAxis(.hidden)
-                .chartXAxis {
-                    if scope == "month" {
-                        let ticks = monthTickDates(days)
-                        AxisMarks(values: ticks) { value in
-                            AxisValueLabel {
-                                if let iso = value.as(String.self) {
-                                    Text(shortBarLabel(iso, scope: scope))
-                                        .font(.app(10))
-                                        .foregroundStyle(Palette.textTertiary)
-                                }
-                            }
-                        }
-                    } else {
-                        AxisMarks(values: orderedDates) { value in
-                            AxisValueLabel {
-                                if let iso = value.as(String.self) {
-                                    Text(shortBarLabel(iso, scope: scope))
-                                        .font(.app(10))
-                                        .foregroundStyle(Palette.textTertiary)
-                                }
-                            }
-                        }
-                    }
-                }
-                .chartOverlay { proxy in
-                    GeometryReader { geo in
-                        Rectangle()
-                            .fill(Color.clear)
-                            .contentShape(Rectangle())
-                            .highPriorityGesture(
-                                DragGesture(minimumDistance: 0)
-                                    .onChanged { value in
-                                        guard !orderedDates.isEmpty, let plotFrame = proxy.plotFrame else { return }
-                                        let x = value.location.x - geo[plotFrame].origin.x
-                                        guard x >= 0, x <= proxy.plotSize.width else { return }
-                                        let targetDate: String = {
-                                            if let hit = proxy.value(atX: x, as: String.self), orderedDates.contains(hit) {
-                                                return hit
-                                            }
-                                            let idx = min(orderedDates.count - 1, max(0, Int((x / proxy.plotSize.width) * CGFloat(orderedDates.count))))
-                                            return orderedDates[idx]
-                                        }()
-                                        if targetDate != selectedBarDate {
-                                            selectedBarDate = targetDate
-                                            Haptics.impact()
-                                        }
-                                    }
-                                    .onEnded { _ in
-                                        selectedBarDate = nil
-                                    }
-                            )
-                    }
-                }
-                .frame(height: 150)
+            if !days.isEmpty {
+                CumulativeBalanceChartView(
+                    days: days,
+                    scope: scope
+                )
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity)
-                    .frame(height: 150)
+                    .frame(height: 194)
             }
         }
         .opacity(period == nil ? 0.65 : 1.0)
@@ -694,7 +604,6 @@ private struct PeriodOverviewCardView: View {
                 let act = (periodScope == code)
                 Button {
                     guard !act else { return }
-                    selectedBarDate = nil
                     withAnimation(.easeInOut(duration: 0.2)) {
                         periodScope = code
                     }
@@ -736,30 +645,291 @@ private struct PeriodOverviewCardView: View {
         return "\(AppFormatters.monthDayShort.string(from: mon)) – \(AppFormatters.monthDayShort.string(from: sun))"
     }
 
-    private func legendDash(_ text: String, color: Color) -> some View {
+}
+
+// MARK: - Smooth Cumulative Deficit / Surplus Area Chart (Style 1, Fritsch-Carlson Monotone Cubic)
+
+private struct CumulativePoint: Identifiable {
+    let idx: Int
+    let date: String
+    let label: String
+    let dailyNet: Double?
+    let cumulative: Double?
+    var id: Int { idx }
+}
+
+private struct CumulativeBalanceChartView: View {
+    let days: [DayItemDTO]
+    let scope: String
+
+    private var series: [CumulativePoint] {
+        var running = 0.0
+        var started = false
+        return days.enumerated().map { idx, d in
+            let lbl = shortLabel(d.date)
+            if d.heatState == "future" {
+                return CumulativePoint(idx: idx, date: d.date, label: lbl, dailyNet: nil, cumulative: nil)
+            }
+            if let net = d.netKcal, !d.isUnusable, !d.isPartial {
+                running += net
+                started = true
+                return CumulativePoint(idx: idx, date: d.date, label: lbl, dailyNet: net, cumulative: running)
+            }
+            if started {
+                return CumulativePoint(idx: idx, date: d.date, label: lbl, dailyNet: nil, cumulative: running)
+            }
+            return CumulativePoint(idx: idx, date: d.date, label: lbl, dailyNet: nil, cumulative: nil)
+        }
+    }
+
+    var body: some View {
+        let all = series
+        let valid = all.filter { $0.cumulative != nil }
+        let lastValid = valid.last
+
+        VStack(spacing: 10) {
+            // Fixed-height (26pt) header slot showing cumulative legend & fat-equivalent delta
+            HStack(spacing: 8) {
+                HStack(spacing: 10) {
+                    legendDot("累计盈", color: Palette.red)
+                    legendDot("累计亏", color: Palette.green)
+                }
+                Spacer()
+                if let last = lastValid, let cum = last.cumulative {
+                    let kg = cum / 7700.0
+                    let ink = cum > 0 ? Palette.redDeep : Palette.greenDeep
+                    Text(String(format: "≈ %@%.2f kg", kg > 0 ? "+" : "", kg))
+                        .font(.num(10.8, weight: .semibold))
+                        .foregroundColor(ink)
+                }
+            }
+            .frame(height: 26)
+
+            if let last = lastValid {
+                let padL: CGFloat = 8
+                let padR: CGFloat = 10
+                let padT: CGFloat = 14
+                let padB: CGFloat = 24
+
+                Canvas { ctx, size in
+                    let plotW = max(1, size.width - padL - padR)
+                    let plotH = max(1, size.height - padT - padB)
+                    let total = max(1, all.count - 1)
+                    let xOf: (Int) -> CGFloat = { idx in
+                        padL + plotW * CGFloat(idx) / CGFloat(total)
+                    }
+
+                    let vals = valid.compactMap(\.cumulative)
+                    let maxPos = max(220.0, (vals.max() ?? 0.0)) * 1.18
+                    let maxNeg = max(320.0, vals.map { -$0 }.max() ?? 0.0) * 1.18
+                    let span = max(1.0, maxPos + maxNeg)
+                    let yOf: (Double) -> CGFloat = { v in
+                        padT + plotH * CGFloat((maxPos - v) / span)
+                    }
+                    let zeroY = yOf(0)
+
+                    var zeroLine = Path()
+                    zeroLine.move(to: CGPoint(x: padL, y: zeroY))
+                    zeroLine.addLine(to: CGPoint(x: size.width - padR, y: zeroY))
+                    ctx.stroke(
+                        zeroLine,
+                        with: .color(Color(hex: 0xCBD5E1)),
+                        style: StrokeStyle(lineWidth: 1.15, dash: [4, 3])
+                    )
+
+                    let zeroText = Text("0 平衡线").font(.app(9.5, weight: .medium)).foregroundColor(Palette.textTertiary)
+                    ctx.draw(zeroText, at: CGPoint(x: size.width - padR, y: zeroY - 8), anchor: .trailing)
+
+                    let pts: [CGPoint] = valid.compactMap { p in
+                        guard let cum = p.cumulative else { return nil }
+                        return CGPoint(x: xOf(p.idx), y: yOf(cum))
+                    }
+
+                    var linePath = Path()
+                    var areaPath = Path()
+
+                    if pts.count >= 2 {
+                        linePath = monotoneCubicPath(points: pts)
+                        areaPath.move(to: CGPoint(x: pts[0].x, y: zeroY))
+                        areaPath.addLine(to: pts[0])
+                        areaPath.addPath(monotoneCubicSegments(points: pts))
+                        areaPath.addLine(to: CGPoint(x: pts[pts.count - 1].x, y: zeroY))
+                        areaPath.closeSubpath()
+                    } else if let only = pts.first {
+                        linePath.move(to: CGPoint(x: only.x, y: zeroY))
+                        linePath.addLine(to: only)
+                    }
+
+                    let aboveRect = CGRect(x: 0, y: 0, width: size.width, height: max(0, zeroY))
+                    var aboveCtx = ctx
+                    aboveCtx.clip(to: Path(aboveRect))
+                    aboveCtx.fill(
+                        areaPath,
+                        with: .linearGradient(
+                            Gradient(colors: [Palette.red.opacity(0.28), Palette.red.opacity(0.04)]),
+                            startPoint: CGPoint(x: 0, y: padT),
+                            endPoint: CGPoint(x: 0, y: zeroY)
+                        )
+                    )
+                    aboveCtx.stroke(
+                        linePath,
+                        with: .color(Palette.red),
+                        style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
+                    )
+
+                    let belowRect = CGRect(x: 0, y: zeroY, width: size.width, height: max(0, size.height - zeroY))
+                    var belowCtx = ctx
+                    belowCtx.clip(to: Path(belowRect))
+                    belowCtx.fill(
+                        areaPath,
+                        with: .linearGradient(
+                            Gradient(colors: [Palette.green.opacity(0.05), Palette.green.opacity(0.32)]),
+                            startPoint: CGPoint(x: 0, y: zeroY),
+                            endPoint: CGPoint(x: 0, y: padT + plotH)
+                        )
+                    )
+                    belowCtx.stroke(
+                        linePath,
+                        with: .color(Palette.greenDeep),
+                        style: StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
+                    )
+
+                    if let lastCum = last.cumulative {
+                        let endPt = CGPoint(x: xOf(last.idx), y: yOf(lastCum))
+                        let endColor = lastCum > 0 ? Palette.redDeep : Palette.greenDeep
+                        if last.idx < all.count - 1 {
+                            var drop = Path()
+                            drop.move(to: endPt)
+                            drop.addLine(to: CGPoint(x: endPt.x, y: zeroY))
+                            ctx.stroke(
+                                drop,
+                                with: .color(endColor.opacity(0.25)),
+                                style: StrokeStyle(lineWidth: 1, dash: [2, 2])
+                            )
+                        }
+                        drawDot(ctx: &ctx, at: endPt, color: endColor, radius: 4.5)
+                    }
+
+                    let tickIndices = xTickIndices(count: all.count)
+                    for idx in tickIndices where idx < all.count {
+                        let p = all[idx]
+                        let isLast = (idx == last.idx)
+                        let color: Color = p.cumulative == nil
+                            ? Palette.missing
+                            : (isLast ? Palette.textPrimary : Palette.textTertiary)
+                        let txt = Text(p.label)
+                            .font(.app(9.8, weight: isLast ? .bold : .regular))
+                            .foregroundColor(color)
+                        ctx.draw(txt, at: CGPoint(x: xOf(idx), y: size.height - 9), anchor: .center)
+                    }
+                }
+                .frame(height: 158)
+                .allowsHitTesting(false)
+            } else {
+                Text("当前周期尚无完整统计日")
+                    .font(.app(12))
+                    .foregroundColor(Palette.textTertiary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 158)
+            }
+        }
+    }
+
+    private func legendDot(_ text: String, color: Color) -> some View {
         HStack(spacing: 4) {
-            Rectangle()
-                .stroke(color, style: StrokeStyle(lineWidth: 1.6, dash: [3, 2]))
-                .frame(width: 12, height: 1)
-            Text(text)
-                .font(.num(10, weight: .semibold))
-                .foregroundColor(color)
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(text).font(.app(10, weight: .medium)).foregroundColor(Palette.textSecondary)
         }
     }
 
-    private func monthTickDates(_ days: [DayItemDTO]) -> [String] {
-        guard !days.isEmpty else { return [] }
-        let wantedDays: Set<Int> = [1, 5, 10, 15, 20, 25, days.count]
-        return days.enumerated().compactMap { idx, item in
-            wantedDays.contains(idx + 1) ? item.date : nil
-        }
+    private func drawDot(ctx: inout GraphicsContext, at pt: CGPoint, color: Color, radius: CGFloat) {
+        let outer = CGRect(x: pt.x - radius, y: pt.y - radius, width: radius * 2, height: radius * 2)
+        ctx.fill(Path(ellipseIn: outer), with: .color(.white))
+        let innerR = radius - 1.7
+        let inner = CGRect(x: pt.x - innerR, y: pt.y - innerR, width: innerR * 2, height: innerR * 2)
+        ctx.fill(Path(ellipseIn: inner), with: .color(color))
     }
 
-    private func shortBarLabel(_ iso: String, scope: String) -> String {
+    private func xTickIndices(count: Int) -> [Int] {
+        guard count > 0 else { return [] }
+        if scope == "week" { return Array(0..<count) }
+        let wanted: Set<Int> = [0, 4, 9, 14, 19, 24, count - 1]
+        return (0..<count).filter { wanted.contains($0) }
+    }
+
+    private func shortLabel(_ iso: String) -> String {
         guard let d = AppFormatters.parseISO(iso) else { return iso }
         if scope == "month" { return "\(Calendar.current.component(.day, from: d))" }
         let names = ["日", "一", "二", "三", "四", "五", "六"]
         let idx = Calendar.current.component(.weekday, from: d) - 1
         return "周\(names[max(0, min(6, idx))])"
+    }
+
+    /// Fritsch-Carlson monotone cubic Hermite spline (smooth with zero overshoot).
+    private func monotoneCubicPath(points pts: [CGPoint]) -> Path {
+        var path = Path()
+        guard let first = pts.first else { return path }
+        path.move(to: first)
+        path.addPath(monotoneCubicSegments(points: pts))
+        return path
+    }
+
+    private func monotoneCubicSegments(points pts: [CGPoint]) -> Path {
+        var path = Path()
+        let n = pts.count
+        guard n >= 2 else { return path }
+        if n == 2 {
+            let dx = (pts[1].x - pts[0].x) / 3.0
+            path.move(to: pts[0])
+            path.addCurve(
+                to: pts[1],
+                control1: CGPoint(x: pts[0].x + dx, y: pts[0].y),
+                control2: CGPoint(x: pts[1].x - dx, y: pts[1].y)
+            )
+            return path
+        }
+
+        var secant = [CGFloat](repeating: 0, count: n - 1)
+        for i in 0..<(n - 1) {
+            let dx = pts[i + 1].x - pts[i].x
+            secant[i] = abs(dx) > 1e-5 ? (pts[i + 1].y - pts[i].y) / dx : 0
+        }
+
+        var tangent = [CGFloat](repeating: 0, count: n)
+        tangent[0] = secant[0]
+        tangent[n - 1] = secant[n - 2]
+        for i in 1..<(n - 1) {
+            if secant[i - 1] * secant[i] <= 0 {
+                tangent[i] = 0
+            } else {
+                tangent[i] = (secant[i - 1] + secant[i]) * 0.5
+            }
+        }
+
+        for i in 0..<(n - 1) {
+            let s = secant[i]
+            if abs(s) < 1e-6 {
+                tangent[i] = 0
+                tangent[i + 1] = 0
+            } else {
+                let a = tangent[i] / s
+                let b = tangent[i + 1] / s
+                let h = hypot(a, b)
+                if h > 3.0 {
+                    let t = 3.0 / h
+                    tangent[i] = t * a * s
+                    tangent[i + 1] = t * b * s
+                }
+            }
+        }
+
+        path.move(to: pts[0])
+        for i in 0..<(n - 1) {
+            let dx = (pts[i + 1].x - pts[i].x) / 3.0
+            let c1 = CGPoint(x: pts[i].x + dx, y: pts[i].y + tangent[i] * dx)
+            let c2 = CGPoint(x: pts[i + 1].x - dx, y: pts[i + 1].y - tangent[i + 1] * dx)
+            path.addCurve(to: pts[i + 1], control1: c1, control2: c2)
+        }
+        return path
     }
 }

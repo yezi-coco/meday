@@ -6,6 +6,8 @@ struct TodayView: View {
     @EnvironmentObject var appState: AppState
     @State private var showDatePicker = false
     @State private var scrolledDayOffset: Int? = 0
+    @State private var lastCommittedDayOffset: Int = 0
+    @State private var daySettleTask: Task<Void, Never>?
 
     private let dayOffsets: [Int] = Array(-60...7)
 
@@ -56,26 +58,31 @@ struct TodayView: View {
                                     .scrollTargetLayout()
                                 }
                                 .contentMargins(.horizontal, 16, for: .scrollContent)
-                                .scrollTargetBehavior(.viewAligned)
+                                .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
                                 .scrollPosition(id: $scrolledDayOffset)
                                 .scrollClipDisabled()
+                                .onHorizontalScrollIdle {
+                                    commitDayOffset()
+                                }
                                 .onAppear {
                                     let initialOff = offsetForDate(store.viewedDate)
                                     scrolledDayOffset = initialOff
+                                    lastCommittedDayOffset = initialOff
                                     store.prefetchAdjacentDays(around: store.viewedDate)
                                 }
-                                .onChange(of: scrolledDayOffset) { _, newOff in
-                                    guard let newOff else { return }
-                                    let curOff = offsetForDate(store.viewedDate)
-                                    guard newOff != curOff else { return }
-                                    let target = dateForOffset(newOff)
-                                    Haptics.impact()
-                                    store.viewedDate = target
-                                    store.scheduleRefreshToday()
-                                    store.prefetchAdjacentDays(around: target)
+                                .onChange(of: scrolledDayOffset) { _, _ in
+                                    if #unavailable(iOS 18.0) {
+                                        daySettleTask?.cancel()
+                                        daySettleTask = Task {
+                                            try? await Task.sleep(nanoseconds: 180_000_000)
+                                            guard !Task.isCancelled else { return }
+                                            commitDayOffset()
+                                        }
+                                    }
                                 }
                                 .onChange(of: store.viewedDate) { _, newDate in
                                     let targetOff = offsetForDate(newDate)
+                                    lastCommittedDayOffset = targetOff
                                     if scrolledDayOffset != targetOff {
                                         withAnimation(.spring(response: 0.36, dampingFraction: 0.86)) {
                                             scrolledDayOffset = targetOff
@@ -83,18 +90,26 @@ struct TodayView: View {
                                     }
                                 }
 
-                                // Chronological meal cards for active date
+                                // Chronological persistent meal slots (Scheme C smooth in-place accordion fold)
+                                let mealAnimKey = activeDash.viewedDate + "|" + mealOrder.map { slot in
+                                    if let m = activeDash.meals.first(where: { $0.type == slot.code }) {
+                                        return "\(slot.code):\(m.foods.count):\(Int(m.kcal.rounded()))"
+                                    }
+                                    return "\(slot.code):0"
+                                }.joined(separator: ",")
+
                                 VStack(spacing: 14) {
                                     ForEach(mealOrder, id: \.code) { slot in
-                                        if let meal = activeDash.meals.first(where: { $0.type == slot.code }) {
-                                            MealCardView(meal: meal)
-                                        } else {
-                                            EmptyMealSlotCard(label: slot.label, iconName: slot.icon)
-                                        }
+                                        MealSlotCardView(
+                                            typeCode: slot.code,
+                                            label: slot.label,
+                                            iconName: slot.icon,
+                                            meal: activeDash.meals.first(where: { $0.type == slot.code })
+                                        )
                                     }
                                 }
                                 .padding(.horizontal, 16)
-                                .animation(.easeInOut(duration: 0.18), value: activeDash.viewedDate)
+                                .animation(.spring(response: 0.38, dampingFraction: 0.86), value: mealAnimKey)
                             } else {
                                 emptyPlaceholder
                                     .padding(.horizontal, 16)
@@ -259,6 +274,17 @@ struct TodayView: View {
                 opacity: opacityMap[m.type] ?? 0.6
             )
         }
+    }
+
+    private func commitDayOffset() {
+        guard let targetOff = scrolledDayOffset else { return }
+        guard targetOff != lastCommittedDayOffset else { return }
+        lastCommittedDayOffset = targetOff
+        let target = dateForOffset(targetOff)
+        Haptics.impact()
+        store.viewedDate = target
+        store.scheduleRefreshToday()
+        store.prefetchAdjacentDays(around: target)
     }
 
     private func dateForOffset(_ off: Int) -> Date {

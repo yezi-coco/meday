@@ -144,4 +144,18 @@ extension View {
                 .blur(radius: focusT < 0.01 ? 0 : 7.2 * focusT)
         }
     }
+
+    /// Fires once horizontal scrolling returns to idle (iOS 18+ native phase tracking).
+    @ViewBuilder
+    func onHorizontalScrollIdle(_ action: @escaping () -> Void) -> some View {
+        if #available(iOS 18.0, *) {
+            self.onScrollPhaseChange { oldPhase, newPhase in
+                if oldPhase != .idle && newPhase == .idle {
+                    action()
+                }
+            }
+        } else {
+            self
+        }
+    }
 }

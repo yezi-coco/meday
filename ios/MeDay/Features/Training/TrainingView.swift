@@ -1,6 +1,4 @@
-import Charts
 import SwiftUI
-import UIKit
 
 private struct WorkoutCategoryStat: Identifiable {
     let key: String
@@ -14,7 +12,6 @@ private struct WorkoutCategoryStat: Identifiable {
 struct TrainingView: View {
     @EnvironmentObject var store: SyncStore
     @EnvironmentObject var appState: AppState
-    @State private var selectedCategoryKey: String?
 
     var body: some View {
         NavigationStack {
@@ -161,76 +158,66 @@ struct TrainingView: View {
 
     private func workoutBarChartCard(_ items: [WorkoutDTO]) -> some View {
         let stats = categoryStats(from: items)
-        let highlighted = stats.first(where: { $0.key == selectedCategoryKey }) ?? stats.first
+        let totalKcal = stats.reduce(0.0) { $0 + $1.totalKcal }
+        let totalCount = stats.reduce(0) { $0 + $1.count }
+        let maxKcal = max(1.0, stats.map(\.totalKcal).max() ?? 1.0)
 
-        return VStack(spacing: 10) {
+        return VStack(spacing: 12) {
             HStack {
                 AccentBarHeading(title: "各类训练消耗", color: Palette.blue)
                 Spacer()
-                if let h = highlighted {
-                    Text("\(h.label) · \(h.count)次 · \(AppFormatters.int(h.totalKcal)) kcal")
-                        .font(.app(10.5, weight: .semibold))
-                        .foregroundColor(h.color)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(h.color.opacity(0.14)))
-                        .lineLimit(1)
-                }
+                Text("\(totalCount)次 · \(AppFormatters.int(totalKcal)) kcal")
+                    .font(.num(11, weight: .medium))
+                    .foregroundColor(Palette.textTertiary)
             }
 
-            let categoryLabels = stats.map(\.label)
-            Chart(stats) { cat in
-                let isAct = (cat.key == highlighted?.key)
-                BarMark(
-                    x: .value("种类", cat.label),
-                    y: .value("消耗", cat.totalKcal),
-                    width: .fixed(32)
-                )
-                .foregroundStyle(isAct ? cat.color : cat.color.opacity(0.32))
-                .cornerRadius(6)
-                .annotation(position: .top) {
-                    Text(AppFormatters.int(cat.totalKcal))
-                        .font(.num(9.5, weight: .semibold))
-                        .foregroundColor(isAct ? cat.color : Palette.textTertiary)
+            VStack(spacing: 12) {
+                ForEach(stats) { cat in
+                    let pct = totalKcal > 0 ? Int(((cat.totalKcal / totalKcal) * 100.0).rounded()) : 0
+                    let ratio = max(0.04, min(1.0, cat.totalKcal / maxKcal))
+
+                    VStack(spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(cat.color)
+                                    .frame(width: 8, height: 8)
+                                Text(cat.label)
+                                    .font(.app(13, weight: .semibold))
+                                    .foregroundColor(Palette.textPrimary)
+                                    .lineLimit(1)
+                                Text("\(cat.count)次")
+                                    .font(.num(11, weight: .medium))
+                                    .foregroundColor(Palette.textTertiary)
+                            }
+                            Spacer(minLength: 8)
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                (Text(AppFormatters.int(cat.totalKcal))
+                                    .font(.num(13, weight: .bold))
+                                    .foregroundColor(Palette.textPrimary) +
+                                 Text(" kcal")
+                                    .font(.num(10.5, weight: .medium))
+                                    .foregroundColor(Palette.textTertiary))
+                                Text("\(pct)%")
+                                    .font(.num(11, weight: .medium))
+                                    .foregroundColor(Palette.textTertiary)
+                                    .frame(minWidth: 30, alignment: .trailing)
+                            }
+                        }
+
+                        GeometryReader { geo in
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(Palette.canvas)
+                                Capsule()
+                                    .fill(cat.color)
+                                    .frame(width: max(6, geo.size.width * ratio))
+                            }
+                        }
+                        .frame(height: 6)
+                    }
                 }
             }
-            .chartXScale(domain: categoryLabels)
-            .chartYAxis(.hidden)
-            .chartXAxis {
-                AxisMarks { _ in
-                    AxisValueLabel()
-                        .font(.app(10.5, weight: .medium))
-                        .foregroundStyle(Palette.textSecondary)
-                }
-            }
-            .chartOverlay { proxy in
-                GeometryReader { geo in
-                    Rectangle()
-                        .fill(Color.clear)
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { value in
-                                    guard !stats.isEmpty, let plotFrame = proxy.plotFrame else { return }
-                                    let x = value.location.x - geo[plotFrame].origin.x
-                                    guard x >= 0, x <= proxy.plotSize.width else { return }
-                                    let key: String = {
-                                        if let lbl = proxy.value(atX: x, as: String.self),
-                                           let hit = stats.first(where: { $0.label == lbl }) {
-                                            return hit.key
-                                        }
-                                        let idx = min(stats.count - 1, max(0, Int((x / proxy.plotSize.width) * CGFloat(stats.count))))
-                                        return stats[idx].key
-                                    }()
-                                    if key != selectedCategoryKey {
-                                        selectedCategoryKey = key
-                                        Haptics.impact()
-                                    }
-                                }
-                        )
-                }
-            }
-            .frame(height: 150)
         }
         .whiteCard(padding: 16, radius: 20)
     }

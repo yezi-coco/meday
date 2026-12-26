@@ -569,7 +569,7 @@ final class SyncStore: ObservableObject {
 
     func clearCache() {
         SnapshotCache.clearAll()
-        cacheSizeLabel = SnapshotCache.sizeLabel()
+        cacheSizeLabel = "0 KB"
     }
 
     private func handleError(_ err: APIFailure) {
